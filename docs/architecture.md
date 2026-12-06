@@ -69,8 +69,10 @@ LibreCorsa (`game/src/components/LibreCorsaSimulator.tsx`) listens for `window` 
 
 | Path | Mechanism |
 | --- | --- |
-| Primary | Content script `dispatchEvent(new KeyboardEvent(...))` on `window` |
-| Fallback | `page-hook.js` in the page MAIN world listens for `postMessage` from the content script |
+| Browser tab | `inject.js` asks `page-hook.js` (a MAIN-world content script) for the key; it builds **one** `KeyboardEvent` in the page's world with `key`, `code`, `keyCode`, `which` and fires it at the focused element, so it bubbles to `document` and `window` |
+| Desktop adapter | `POST /api/v1/press` on `127.0.0.1:8765` → OS keys in the focused window (any game, including ones that check `isTrusted`) |
+
+Until 2026-12-06 the content script dispatched on `window` **and** a `postMessage` hook dispatched a second copy, so every key arrived twice (pause, gear shift and aero flipped on and straight back off), and games listening on `document` or reading `keyCode`/`which` (2048) got nothing usable. Route selection and hold counting: [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md#how-keys-reach-the-game).
 
 Validated against LibreCorsa source on 2026-11-04 (codes like `KeyW`, `KeyA`, `Space`, `Escape`).
 

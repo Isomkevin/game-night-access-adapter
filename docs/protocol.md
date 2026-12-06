@@ -149,7 +149,19 @@ Optional message so the vision controller can push bindings into the extension w
 
 Phone / voice / demo do not need this message. Unknown `type` values remain ignored by other clients.
 
-## Default LibreCorsa key codes
+## Game types
+
+Logical ids are fixed per source; the extension's active **game type** maps them to game actions and keys (`extension/lib/game-profiles.js`, vendored in `packages/shared/`). New logical ids for non-racing games:
+
+| Source | Ids |
+| --- | --- |
+| `phone` (Gamepad layout) | `up`, `down`, `left`, `right`, `a`, `b`, `start` (the Racing layout keeps `tiltLeft`, `tiltRight`, `throttle`, `brake`, `boost`) |
+| `voice` | `jump`, `up`, `down`, `fire`, `use`, `select`, `back`, `undo` (plus the racing commands) |
+| `demo` | `demo:<action id>` of the active game type — the popup pad shows its actions |
+
+`setRemap` from the camera page may name an action of any game type.
+
+## Default LibreCorsa key codes (Racing game type)
 
 | Game action | `KeyboardEvent.code` |
 | --- | --- |

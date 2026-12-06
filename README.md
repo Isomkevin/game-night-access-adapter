@@ -1,13 +1,13 @@
 # Game Night Access Adapter
 
-Accessibility adapter for gaming controls: players with different access needs — starting with co-designer **Justin Machogu** (limited finger mobility) — remap camera, voice, phone, and on-screen inputs onto the keyboard actions browser games already understand. Pin any `http(s)` game tab with **Use this tab** and retune key codes in Setup. **[LibreCorsa](https://github.com/KhazP/librecorsa)** ships as a ready demo.
+Accessibility adapter for gaming controls: players with different access needs — starting with co-designer **Justin Machogu** (limited finger mobility) — remap camera, voice, phone, and on-screen inputs onto the keyboard actions games already understand — racing, platformers, top-down / arcade, puzzles, or any keyboard game. Pin any `http(s)` game tab with **Use this tab** and retune key codes in Setup. **[LibreCorsa](https://github.com/KhazP/librecorsa)** ships as a ready demo.
 
 > **What is this supposed to be and do?** Full narrative: **[docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md)**.  
 > **Just want to play?** Read the **[player tutorial](docs/USER_GUIDE.md)** and install the **[Game Night desktop app](docs/launcher.md)** — no terminal.  
 > **New to the repo?** Start with **[docs/ONBOARDING.md](docs/ONBOARDING.md)** (clone → extension → bridge).  
 > Full doc index: **[docs/README.md](docs/README.md)**.
 
-> **Status:** Phase A scaffold + extension demo path landed. A phone-tilt desktop path is also implemented under `adapters/phone_tilt/` and `access_adapter/` (Linux + Samsung Galaxy A25). Test with Justin before calling features supported — see [`docs/testing-log.md`](docs/testing-log.md).
+> **Status:** Verified with co-designer Justin and demoed live at the AI for Accessibility hackathon (Senses Hub, Nairobi), where the team won. Run `npm test` and the end-to-end checks in [`docs/testing-log.md`](docs/testing-log.md) before every demo; changes since that session are logged there.
 
 ## Problem
 
@@ -27,10 +27,25 @@ Camera / voice / phone / demo UI
 
 - **No extra hardware for the web phone path.** The LAN web page controller works on Justin’s MacBook without USB/ADB.
 - **Desktop phone tilt (ADB).** Wireless ADB can also read motion sensors and map tilt to OS keystrokes aimed at the focused game window — see [Phone-tilt desktop adapter](#phone-tilt-desktop-adapter).
+- **One route per key.** Each press goes either to the desktop adapter (OS keys) or to the pinned tab (browser key events), never both, and its release follows the same route — no doubled presses or stuck keys. Details: [How keys reach the game](docs/PROJECT_OVERVIEW.md#how-keys-reach-the-game).
 - **Remap without code.** Extension Options / Setup maps logical inputs (`phone:tiltLeft`, `voice:go`, …) onto game actions and key codes; profiles export/import as JSON.
 - **Toolkit:** [AI for Accessibility Toolkit](https://github.com/AI-for-Accessibility-Collective/AI-for-Accessibility-Toolkit) via fork [Isomkevin/AI-for-Accessibility-Toolkit](https://github.com/Isomkevin/AI-for-Accessibility-Toolkit). Contribution pack: [`docs/toolkit-contribution/`](docs/toolkit-contribution/).
 
 Intended inputs, remapping rules, piece-by-piece roles, and “done” criteria: [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md).
+
+## Game types
+
+Pick the kind of game in the extension popup (**Game type**) or in **Setup → Customize**. Each game type sets which actions exist, the key each one presses, and how the pad, phone, voice and camera map onto them. Everything stays remappable, and any key can be chosen (or captured by pressing it). The extension remembers the game type for each game site.
+
+| Game type | For | Actions (default keys) |
+| --- | --- | --- |
+| **Racing** | LibreCorsa, kart and driving games | Steer A/D, throttle W, brake S, boost Space, pause Esc, gears E/Q, aero X, restart Backspace |
+| **Platformer** | Side-scrollers, jump-and-run | Move ←/→, jump Space, up/climb ↑, down/crouch ↓, action X, pause Esc, restart R |
+| **Top-down / arcade** | Shooters, adventure, maze, Snake / Pac-Man style | Move W/A/S/D, fire Space, interact E, pause Esc, restart R |
+| **Puzzle / menus** | 2048, Sokoban, card and board games, menus | ↑ ↓ ← → one step at a time, select Enter, back Esc, rotate Space, undo Z |
+| **Any game (custom)** | Anything else played with a keyboard | Four directions + buttons A/B/C + menu, each set to any key |
+
+The phone page has a **Racing** layout (throttle / brake / boost) and a **Gamepad** layout (D-pad + A / B / Start). Voice understands racing phrases (“go”, “brake”, “gear up”) and general ones (“left”, “right”, “up”, “down”, “jump”, “fire”, “use”, “select”, “back”, “undo”). Definitions: [`extension/lib/game-profiles.js`](extension/lib/game-profiles.js).
 
 ## Prerequisites
 
@@ -75,7 +90,9 @@ Open `http://localhost:3000` and get into a **driving** session (keyboard is ign
 2. Pin the extension. Open **Setup** (options) for the guided Welcome → Choose → Customize → Ready flow.
 3. Use the popup for on-screen controls (Hold or Latch), **Use this tab** (pin any browser game), **Stop all inputs**, and **Open game** (LibreCorsa demo).
 
-Badge `OFF` = access bridge offline (on-screen controls still work). Badge `ON` = bridge connected.
+Badge `OFF` = access bridge offline (camera / phone / voice pages cannot reach the extension). Badge `ON` = bridge connected.
+
+**On-screen controls never need the bridge.** With the Game Night desktop adapter running, they press real keys in whatever game window is focused (any game, not only browser tabs). Without it, they go to the pinned browser tab. See [How keys reach the game](docs/PROJECT_OVERVIEW.md#how-keys-reach-the-game).
 
 ### 3. Bridge (optional — camera / phone / voice)
 
@@ -105,13 +122,11 @@ https://dashboard.render.com/blueprint/new?repo=https://github.com/Isomkevin/gam
 
 Configurable phone-sensor mappings, an Add device scan for USB and wireless ADB, and a local API. Windows and Linux installers ship the PySide window. Each mapping can hold keys continuously or type once when you enter that pose.
 
-**Downloads (v0.2.7 — current):**
-- Linux: [game-night-access-adapter_0.2.7_amd64.deb](releases/game-night-access-adapter_0.2.7_amd64.deb)
-- Windows: [setup.exe](releases/game-night-access-adapter-0.2.7-setup.exe) · [portable zip](releases/game-night-access-adapter-0.2.7-windows.zip)
+**Downloads (v0.2.7 — current)** from [GitHub Releases](https://github.com/Isomkevin/game-night-access-adapter/releases):
+- Linux: [game-night-access-adapter_0.2.7_amd64.deb](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.7/game-night-access-adapter_0.2.7_amd64.deb)
+- Windows: [setup.exe](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.7/game-night-access-adapter-0.2.7-setup.exe) · [MSI](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.7/game-night-access-adapter-0.2.7.msi) · [portable zip](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.7/game-night-access-adapter-0.2.7-windows.zip)
 
-**Previous (v0.2.2, still available):**
-- Linux: [game-night-access-adapter_0.2.2_all.deb](releases/game-night-access-adapter_0.2.2_all.deb)
-- Windows: [MSI installer](releases/game-night-access-adapter-0.2.2.msi) · [setup.exe](releases/game-night-access-adapter-0.2.2-setup.exe) · [portable zip](releases/game-night-access-adapter-0.2.2-windows.zip)
+Older versions (0.2.0 – 0.2.6) and the Chrome extension packages are on the [Releases page](https://github.com/Isomkevin/game-night-access-adapter/releases). Installers are no longer committed to the repo; maintainers publish them with `bash scripts/publish-releases.sh` (see [docs/installers.md](docs/installers.md#publishing-a-release)).
 
 On Windows the installer installs Python automatically if it is missing. **adb** is included (Android platform-tools). On Linux: `sudo apt install ./game-night-access-adapter_0.2.7_amd64.deb` (Python 3 required). Or run the Windows MSI / `setup.exe`.
 

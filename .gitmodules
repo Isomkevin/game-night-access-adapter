@@ -1,6 +1,10 @@
 [submodule "game"]
 	path = game
 	url = https://github.com/KhazP/librecorsa.git
+	# Upstream LibreCorsa, not ours to commit to. `next dev` rewrites AGENTS.md and
+	# Windows line endings touch package-lock.json on every run; ignore that local noise.
+	# Pointer bumps (a new upstream commit) still show up in `git status`.
+	ignore = dirty
 [submodule "toolkit"]
 	path = toolkit
 	url = https://github.com/Isomkevin/AI-for-Accessibility-Toolkit.git

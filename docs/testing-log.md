@@ -122,6 +122,73 @@ Record each session before claiming a feature works.
 | Justin's feedback | — |
 | Toolkit issues filed | — |
 
-### Justin session 1 — _pending_
+### Justin session 1 — verified + hackathon demo
 
-_Fill in after first macOS smoke test (target: Thu/Fri check-in). Developer smoke ≠ Justin verification._
+| Field | Value |
+| --- | --- |
+| Date | Hackathon demo day (AI for Accessibility, Senses Hub, Nairobi) — _add exact date_ |
+| Adapter / commit | _add commit_ |
+| Game | LibreCorsa |
+| Browser / OS | _add_ |
+| Input method | _add which inputs Justin used_ |
+| Mapping used | _add_ |
+| What was attempted | Justin verified the adapter and the team ran a live demo test, then presented |
+| Result | **worked** — verified with Justin; the team won the hackathon |
+| Justin's feedback | _add_ |
+| Toolkit issues filed | — |
+
+### 2026-12-06 — End-to-end regression check after post-demo changes (developer, automated)
+
+| Field | Value |
+| --- | --- |
+| Date | 2026-12-06 |
+| Adapter / commit | `be91d99` (original) vs working tree with the fixes below |
+| Game | LibreCorsa `1b167cd`, `next dev` on `localhost:3000`, Practice session on track |
+| Browser / OS | Chrome for Testing 158 (real extension loaded unpacked) / Linux, Xvfb; desktop adapter `--api-only` sending X11 keys |
+| Input method | popup pad (via the extension's own messages), phone page protocol over the real bridge, desktop adapter |
+| Mapping used | defaults |
+| What was attempted | Hold brake 12–15 s and read the HUD speed (coasting alone: 269 → 262 km/h); log every key event the game receives; pause via pad; phone + pad holding the same key |
+| Result | See table below. Three regressions found and fixed. |
+| Justin's feedback | — (re-test with Justin) |
+| Toolkit issues filed | — |
+
+| Check | Original `be91d99` | With fixes |
+| --- | --- | --- |
+| Pad brake → pinned tab (no desktop adapter) | worked (269 → 231 km/h) but every key reached the game **twice** | worked (267 → 236 km/h), one key event each |
+| Phone brake → bridge → pinned tab | worked (269 → 231 km/h), keys doubled | worked (269 → 231 km/h), one key event each |
+| Pad **pause** → tab | **failed**: Escape arrived twice, paused and unpaused | worked: game paused |
+| Pad brake held 12 s via desktop adapter | **failed**: OS key released after ~2.6 s while still held (265 → 259 km/h, same as coasting) | worked: held all 12 s (264 → 241 km/h), released once on let-go |
+| Phone holds brake, pad presses + releases brake (desktop adapter) | **failed**: pad release lifted the phone's brake | worked: phone's hold survived, released when the phone let go |
+| A press reaching the game both ways | — | never: adapter route showed only OS keys, tab route only synthetic keys |
+| Test suites | camera runtime tests broken (stale Chrome fakes) | `npm test`: 56 JS + 84 Python passing |
+
+Fixes: `extension/lib/input-router.js` (one route per key, lease renewal, counted holds), `access_adapter/keys.py` `SharedKeyboard`, single key dispatch in `extension/content/inject.js`. Not covered here: real webcam / microphone input, macOS, Windows `SendInput`, the Electron launcher.
+
+### 2026-12-06 — Beyond racing: game types (developer, automated)
+
+| Field | Value |
+| --- | --- |
+| Date | 2026-12-06 |
+| Adapter / commit | working tree: game types, MAIN-world key dispatch, desktop adapter 0.2.8 key-name API |
+| Game | 2048 (gabrielecirulli/2048, served locally) — listens on `document`, reads `event.which`; LibreCorsa re-checked |
+| Browser / OS | Chrome for Testing 158, real extension / Linux, Xvfb; desktop adapter `--api-only` with X11 keys |
+| Input method | popup pad, voice commands, phone page Gamepad layout over the real bridge, desktop adapter |
+| Mapping used | **Puzzle / menus** game type defaults (arrows) |
+| What was attempted | 8 moves (left, up, right, down ×2) per input; a move counts when the board changes |
+| Result | See table. |
+| Justin's feedback | — (try a non-racing game with Justin) |
+| Toolkit issues filed | — |
+
+| Check | Result |
+| --- | --- |
+| Real arrow keys (control) | 8/8 moves |
+| Original extension, keys set to arrows | **0/8** — events went to `window` only, `which` was 0 |
+| Pad (Puzzle game type) → tab | 8/8 |
+| Voice “left / right / up / down” → tab | 8/8 |
+| Phone Gamepad D-pad → bridge → tab | 8/8 |
+| Pad → desktop adapter (OS keys by name) | 8/8, route `adapter` |
+| LibreCorsa racing re-check (pause, brake via pad/phone, adapter 12 s hold, phone+pad shared hold) | all still pass; one key event per press |
+| Suites | `npm test`: 83 JS + 88 Python passing |
+
+Not covered: platformer and top-down game types end to end (unit and service-worker tests only), real microphone/webcam, macOS, Windows `SendInput`.
+

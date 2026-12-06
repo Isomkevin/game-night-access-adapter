@@ -26,7 +26,9 @@ If that fails, check network access to GitHub and that you cloned with a GitHub 
 4. **Is the extension loaded from `extension/`?** The folder must contain `manifest.json`. Reload the extension after code pulls (`chrome://extensions` → circular arrow).
 5. **URL match?** Content scripts load on all `http(s)` pages. Inputs are routed only to the pinned tab (or LibreCorsa fallback URLs). Confirm the popup pin hint shows your game host.
 6. **Open DevTools on the game tab** → Console. After a demo press you should not see extension errors. On the service worker: `chrome://extensions` → Service worker → Inspect.
-7. **Known risk:** games that ignore untrusted events may still work via MAIN-world `page-hook.js` (`postMessage`). Confirm `window.__gnaaHookInstalled` in the page console. Pointer-only games are out of scope.
+7. **Wrong game type?** A puzzle game needs **Puzzle / menus** (arrow keys), a platformer **Platformer**, and so on — pick it in the popup's **Game type**, or set each key in Setup → Customize (**Press a key**).
+8. **Games that ignore synthetic keys** (they check `event.isTrusted`): run the Game Night desktop adapter (0.2.8+ for non-racing game types). Inputs then arrive as real OS keys in the focused window. Pointer-only games are out of scope.
+9. **Desktop adapter running but nothing happens?** The adapter sends keys to the **focused window** — click the game first. If the adapter's **Send keys** is off or an action has no adapter mapping, the press is refused and *not* sent to the tab either (by design, to avoid double presses).
 
 ## Camera stops when I switch to the game
 

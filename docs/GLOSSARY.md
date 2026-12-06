@@ -15,11 +15,12 @@ Short definitions used across this repo. If a PR introduces a new term, add it h
 | **Game Night launcher** | Desktop tray app (`launcher/`) that starts the bridge and coaches extension install. See [launcher.md](launcher.md). |
 | **Extension** | Chrome MV3 app in `extension/` — remap UI, WebSocket client, keystroke injection. |
 | **Pin / Use this tab** | Session flag that tells the extension which browser tab receives injected keys. |
-| **Demo pad** | On-screen controls in the extension popup. Works with the bridge **offline**. |
+| **Demo pad** | On-screen controls in the extension popup. Works with the bridge **offline**; uses the desktop adapter when it is running, else the pinned tab. |
 | **Badge OFF / ON** | Extension toolbar badge: bridge disconnected vs connected. Demo pad works either way. |
 | **Driving phase** | LibreCorsa state where driving keys are consumed. Menus ignore them. |
 | **Vendoring** | Copying `packages/shared/*` into `extension/lib/` because Chrome cannot import outside the extension folder. |
-| **MAIN-world hook** | `page-hook.js` injected into the page context so synthetic keys still reach the game if needed. |
+| **Game type (profile)** | Racing, Platformer, Top-down / arcade, Puzzle / menus or Any game (custom): the actions, default keys and input mappings for a kind of game (`extension/lib/game-profiles.js`). Chosen in the popup; remembered per game site. |
+| **Key route** | Where a press goes: the desktop adapter (OS keys, focused window) when it is running, otherwise the pinned browser tab. One route per press — see [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md#how-keys-reach-the-game). |
 | **Toolkit** | [AI for Accessibility Toolkit](https://github.com/AI-for-Accessibility-Collective/AI-for-Accessibility-Toolkit) (submodule `toolkit/`). Voice’s judged path uses its Controller / VoiceCommands. |
 | **Phone web controller** | `phone-controller/` served by the bridge — tilt + big buttons over LAN. No USB. |
 | **Phone-tilt desktop adapter** | Optional Python / ADB path (`access_adapter/`, `adapters/phone_tilt/`) that sends OS keystrokes. Separate from the web phone page. |

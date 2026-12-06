@@ -128,7 +128,7 @@ Badge meanings:
 
 | Badge | Meaning |
 | --- | --- |
-| `OFF` | Access bridge offline — on-screen popup controls still work |
+| `OFF` | Access bridge offline — on-screen popup controls still work (they never need the bridge) |
 | `…` | Connecting to the access bridge |
 | `ON` | Access bridge connected (phone / camera / voice can reach the game) |
 

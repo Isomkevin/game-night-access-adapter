@@ -39,7 +39,7 @@ Camera / voice / phone / demo (on-screen) UI
 | **Camera / vision** | Webcam + MediaPipe. Head tilt, face/hand/finger gestures map to remappable `camera:*` actions (steer, throttle, etc.). Head-only steering page available under `/camera/head-steering.html`. |
 | **Voice** | Spoken phrases such as “turn left”, “go”, “stop”, “boost”, “pause”. Demo in `voice/`; judged path uses the AI for Accessibility Toolkit **Controller**. |
 | **Phone** | A web page on the same Wi‑Fi. Tilt the phone to steer; large on-screen buttons for throttle, brake, and boost. Software controller only — not USB/ADB. |
-| **On-screen / demo pad** | Buttons in the extension popup (hold or latch). Works even if the bridge is offline so injection can be tested without phone/camera/voice. |
+| **On-screen / demo pad** | Buttons in the extension popup (hold or latch). Never needs the bridge. With the desktop adapter running it presses OS keys in the focused game window; otherwise it injects into the pinned tab. |
 
 ### Remapping (Justin’s core need)
 
@@ -49,23 +49,27 @@ Camera / voice / phone / demo (on-screen) UI
 4. It looks up the key code (`KeyA` or a player override).
 5. It injects `keydown` / `keyup` into the pinned game tab.
 
-Profiles live in `chrome.storage.local` and can be exported/imported as JSON from the extension Options / Setup UI. Default game actions and keys use common WASD bindings (matching the LibreCorsa demo):
+Settings live in `chrome.storage.local` and can be exported/imported as JSON from the extension Options / Setup UI.
 
-| Game action | Default key |
-| --- | --- |
-| Steer left / right | A / D |
-| Throttle / brake | W / S |
-| Boost | Space |
-| Pause | Esc |
-| Gear up / down | E / Q |
-| Aero | X |
-| Restart | Backspace |
+### Game types (not just racing)
 
-Holds (`down` then `up`) are for steering and pedals. Voice (and some camera pulses) use a short `pulse` (keydown, then keyup after ~120 ms). Sources that send `down` must eventually send `up`, or the game treats the key as stuck.
+The game actions come from the active **game type** (`extension/lib/game-profiles.js`). Switching game type swaps the action list, the default keys and the default mapping of every input; each game type keeps its own customizations, and the extension remembers the game type per game site (`extension/lib/profile-store.js`).
+
+| Game type | For | Actions (default keys) |
+| --- | --- | --- |
+| **Racing** | LibreCorsa, kart and driving games | Steer A/D, throttle W, brake S, boost Space, pause Esc, gears E/Q, aero X, restart Backspace |
+| **Platformer** | Side-scrollers, jump-and-run | Move ←/→, jump Space, up/climb ↑, down/crouch ↓, action X, pause Esc, restart R |
+| **Top-down / arcade** | Shooters, adventure, maze, Snake / Pac-Man style | Move W/A/S/D, fire Space, interact E, pause Esc, restart R |
+| **Puzzle / menus** | 2048, Sokoban, card and board games, menus | ↑ ↓ ← → one step at a time, select Enter, back Esc, rotate Space, undo Z |
+| **Any game (custom)** | Anything else played with a keyboard | Four directions + buttons A/B/C + menu, each set to any key |
+
+Input sources do not change per game: they send fixed logical ids (`phone:a`, `voice:jump`, `camera:headPitchUp`, …) and the game type maps them. The phone page offers a Racing and a Gamepad layout; voice adds general commands next to the racing ones.
+
+Holds (`down` then `up`) are for movement, steering and pedals. Voice (and some camera pulses) use a short `pulse` (keydown, then keyup after ~120 ms). Sources that send `down` must eventually send `up`, or the game treats the key as stuck.
 
 ### When keys matter
 
-Injection applies to the pinned, focused game tab. Games that listen for `keydown` / `keyup` on `window` without requiring `event.isTrusted` work best (the LibreCorsa demo does). The extension can dispatch synthetic `KeyboardEvent`s (with a page-world hook as fallback).
+On the browser-tab route, each key is one `KeyboardEvent` built in the page's own world (`content/page-hook.js`), fired at the focused element so it reaches listeners on a canvas, `document` and `window`, with `key`, `code`, `keyCode` and `which` set (older games such as 2048 read `which`). Games that require `event.isTrusted` need the desktop adapter route.
 
 ## How the pieces fit
 
@@ -93,6 +97,26 @@ This is a monorepo. `game/` (LibreCorsa) and `toolkit/` (fork of the [AI for Acc
 
 Demo / on-screen controls talk to the extension **directly** (no bridge required). Badge `OFF` = bridge offline; badge `ON` = bridge connected.
 
+## How keys reach the game
+
+The extension has two routes to the game, and every input (pad, phone page, camera, voice) goes through one router (`extension/lib/input-router.js`) that picks one of them:
+
+| Route | When | What the game receives |
+| --- | --- | --- |
+| **Desktop adapter** (`access_adapter/`, local API on `127.0.0.1:8765`) | The Game Night desktop adapter is running | Real OS keys (X11 XTest / Windows `SendInput`) in the **focused window** — any game, browser or not. From 0.2.8 the extension presses the key chosen in Setup by name (`POST /api/v1/press {"keys": [...]}`), so every game type works; 0.2.7 and older only press their racing mappings |
+| **Browser tab** (content script) | No desktop adapter | One synthetic `KeyboardEvent` per key in the **pinned tab** |
+
+Rules that keep the two from fighting:
+
+1. **A hold picks its route once, at `down`.** Its `up` and every refresh follow the same route, even if the adapter starts or stops mid-press.
+2. **No replay on timeout.** A press is re-sent to the tab only when the adapter definitely did not receive it (connection refused). A slow reply might still have pressed the key, so it is not re-sent: a missed press beats a doubled one.
+3. **Shared holds are counted.** If the phone page and the pad both hold W, W goes up only after both let go — in the extension and in the desktop adapter, where phone tilt (ADB) and extension presses share one keyboard (`SharedKeyboard` in `access_adapter/keys.py`).
+4. **Adapter holds are leases.** The adapter drops a hold that is not refreshed within 2.5 s, so a crashed tab cannot leave a key down. Camera and voice refresh their own holds; the extension renews pad and phone holds every second.
+
+If the adapter refuses a press (for example **Send keys** is off, or no mapping exists for that action) nothing is sent to the tab either — check the adapter window.
+
+On the desktop-adapter route, keys go to whichever window has keyboard focus. If the car does not respond while you hold a popup button, switch the popup to **Latch**, tap the control, then click back into the game (the extension keeps latched holds alive).
+
 ### Why not only the toolkit adapter runtime?
 
 The toolkit’s `extension/` runs accessibility **page adapters** (DOM/CSS). Continuous racing input needs a dedicated content script + remap store. Voice still targets the toolkit **Controller**; contribution materials live in [toolkit-contribution/](toolkit-contribution/). Upstream example PR: [AI-for-Accessibility-Toolkit#55](https://github.com/AI-for-Accessibility-Collective/AI-for-Accessibility-Toolkit/pull/55).
@@ -117,7 +141,7 @@ Default: everything local (`game` via `npm run dev`, bridge, Load unpacked exten
 
 ## Status and “done”
 
-**Status:** Phase A scaffold + extension demo path landed. Treat camera / voice / phone as supported only after sessions are recorded in [testing-log.md](testing-log.md) (especially Justin on macOS).
+**Status:** Verified with Justin and demoed live at the AI for Accessibility hackathon, where the team won. Changes after that session are re-checked end to end (game + extension + bridge + desktop adapter) and recorded in [testing-log.md](testing-log.md); re-test with Justin before calling new input methods supported.
 
 What “done” means for the challenge Saturday:
 

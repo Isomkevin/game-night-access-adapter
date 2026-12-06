@@ -48,17 +48,24 @@ Errors:
 | POST | `/api/v1/injection` | `{"enabled": false}` pauses key presses |
 | POST | `/api/v1/calibrate` | Save rest-pose offsets. Body may be empty (uses the latest sample) or `{"ax": 1.2, "ay": 0.1, "az": 9.6}` |
 | POST | `/api/v1/calibrate/reset` | Clear rest-pose offsets |
-| POST | `/api/v1/press` | Press a mapping's keys system-wide: `{"mapping": "tilt-forward", "state": "down"}`. `state` is `down`, `up`, or `pulse` (tap). A `down` lasts 2.5 s; repeat it to keep holding |
+| POST | `/api/v1/press` | Press keys system-wide, either a mapping's keys — `{"mapping": "tilt-forward", "state": "down"}` — or keys by name (0.2.8+) — `{"keys": ["space"], "state": "down"}`. `state` is `down`, `up`, or `pulse` (tap). A `down` lasts 2.5 s; repeat it to keep holding |
 | POST | `/api/v1/press/release-all` | Release everything held through `/press` |
 | GET | `/api/v1/press` | Mappings held through `/press` and the last 20 presses (refreshes of a held mapping are not listed) |
 
 ### Pressing keys from other programs
 
-The Chrome extension's voice control uses `/press`: “go” holds the `tilt-forward`
-mapping's keys, “left” taps `tilt-left`, and other commands find a mapping by its label
-(for example a mapping labelled “Boost”). The keys come from the mapping, so changing a
-mapping in the adapter changes what voice presses too. They are real operating-system key
-presses, so they reach any focused game, not just the browser.
+The Chrome extension sends every input (pad, phone page, camera, voice) through `/press`.
+From 0.2.8 it presses the key chosen for that action in the extension's **Setup** by name
+(`{"keys": ["space"]}`), so every game type — racing, platformer, top-down, puzzle, custom —
+works on this route. With an adapter of 0.2.7 or older it falls back to the adapter's own
+racing mappings (“go” holds `tilt-forward`, “left” taps `tilt-left`, others match a mapping by
+its label). Either way these are real operating-system key presses, so they reach any focused
+game, not just the browser.
+
+Key names: `a`–`z`, `0`–`9`, `f1`–`f12`, `space`, `enter`, `tab`, `esc`, `shift`, `ctrl`, `alt`,
+`up`, `down`, `left`, `right`, `backspace`, `delete`, `home`, `end`, `pageup`, `pagedown`,
+`insert` (up to 4 per press, held together). Holds by key share the keyboard with mappings and
+phone tilt: a key goes up only after everything holding it lets go.
 
 - `/press` answers `409 INJECTION_OFF` while **Send keys** is off, and turning it off releases held keys.
 - Requests carrying a web page `Origin` get `403 ORIGIN_NOT_ALLOWED`, so websites can't press keys;

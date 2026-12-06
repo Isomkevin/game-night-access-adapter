@@ -91,7 +91,8 @@ Privacy: https://game-night-bridge.onrender.com/privacy/ (also `/privacy/` on yo
 
 ### Changing how you play
 
-- Extension → **Setup → Customize** to remap actions or key codes for a different game.
+- **Pick your game type** in the extension popup (**Game type**): Racing, Platformer, Top-down / arcade, Puzzle / menus, or Any game (custom). The on-screen buttons change to match, and the extension remembers the choice for that game's website.
+- Extension → **Setup → Customize** to remap actions, or set the key each action presses (pick it from the list, or choose **Press a key** and press it).
 - Export / import settings JSON for backup.
 - Tray → **How to connect a game** for a short reminder.
 
@@ -117,7 +118,7 @@ Best first test. Hold or Latch modes; no phone required.
 
 ### Phone
 
-Same Wi‑Fi as the PC (avoid “guest” networks). Allow motion sensors on iPhone. Portrait tilt for steering; big buttons for throttle/brake/boost.
+Same Wi‑Fi as the PC (avoid “guest” networks). Allow motion sensors on iPhone. Portrait tilt for steering or moving left/right. Choose **Racing** (throttle/brake/boost) or **Gamepad** (arrows + A/B/Start) at the top of the phone page; what each button does follows the game type picked in the extension.
 
 ### Camera / head
 
@@ -125,7 +126,7 @@ Good lighting; one face. Prefer the **Camera overlay** in the popup so tracking 
 
 ### Voice
 
-Short phrases work best. Listening may use Chrome’s speech service (see Privacy). Stop listening when you finish.
+Short phrases work best: racing (“go”, “brake”, “coast”, “gear up”) or any game (“left”, “right”, “up”, “down”, “jump”, “fire”, “use”, “select”, “back”, “undo”). Listening may use Chrome’s speech service (see Privacy). Stop listening when you finish.
 
 ---
 
