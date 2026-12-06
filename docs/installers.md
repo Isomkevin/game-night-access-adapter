@@ -10,7 +10,7 @@ bash packaging/build-installers.sh
 
 ## Linux
 
-Current packages: [`game-night-access-adapter_0.2.7_amd64.deb`](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.7/game-night-access-adapter_0.2.7_amd64.deb), [`game-night-access-adapter-0.2.7-setup.exe`](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.7/game-night-access-adapter-0.2.7-setup.exe), and [`game-night-access-adapter-0.2.7-windows.zip`](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.7/game-night-access-adapter-0.2.7-windows.zip). Previous versions: [Releases page](https://github.com/Isomkevin/game-night-access-adapter/releases).
+Current packages: [`game-night-access-adapter_0.2.8_amd64.deb`](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.8/game-night-access-adapter_0.2.8_amd64.deb), [`game-night-access-adapter-0.2.8-setup.exe`](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.8/game-night-access-adapter-0.2.8-setup.exe), and [`game-night-access-adapter-0.2.8-windows.zip`](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.8/game-night-access-adapter-0.2.8-windows.zip). Previous versions: [Releases page](https://github.com/Isomkevin/game-night-access-adapter/releases).
 
 | Path | Role |
 |------|------|

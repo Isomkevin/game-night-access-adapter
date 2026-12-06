@@ -122,13 +122,13 @@ https://dashboard.render.com/blueprint/new?repo=https://github.com/Isomkevin/gam
 
 Configurable phone-sensor mappings, an Add device scan for USB and wireless ADB, and a local API. Windows and Linux installers ship the PySide window. Each mapping can hold keys continuously or type once when you enter that pose.
 
-**Downloads (v0.2.7 — current)** from [GitHub Releases](https://github.com/Isomkevin/game-night-access-adapter/releases):
-- Linux: [game-night-access-adapter_0.2.7_amd64.deb](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.7/game-night-access-adapter_0.2.7_amd64.deb)
-- Windows: [setup.exe](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.7/game-night-access-adapter-0.2.7-setup.exe) · [MSI](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.7/game-night-access-adapter-0.2.7.msi) · [portable zip](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.7/game-night-access-adapter-0.2.7-windows.zip)
+**Downloads (v0.2.8 — current)** from [GitHub Releases](https://github.com/Isomkevin/game-night-access-adapter/releases):
+- Linux: [game-night-access-adapter_0.2.8_amd64.deb](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.8/game-night-access-adapter_0.2.8_amd64.deb)
+- Windows: [setup.exe](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.8/game-night-access-adapter-0.2.8-setup.exe) · [MSI](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.8/game-night-access-adapter-0.2.8.msi) · [portable zip](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.8/game-night-access-adapter-0.2.8-windows.zip)
 
-Older versions (0.2.0 – 0.2.6) and the Chrome extension packages are on the [Releases page](https://github.com/Isomkevin/game-night-access-adapter/releases). Installers are no longer committed to the repo; maintainers publish them with `bash scripts/publish-releases.sh` (see [docs/installers.md](docs/installers.md#publishing-a-release)).
+Older versions (0.2.0 – 0.2.7) and the Chrome extension packages are on the [Releases page](https://github.com/Isomkevin/game-night-access-adapter/releases). Installers are no longer committed to the repo; maintainers publish them with `bash scripts/publish-releases.sh` (see [docs/installers.md](docs/installers.md#publishing-a-release)).
 
-On Windows the installer installs Python automatically if it is missing. **adb** is included (Android platform-tools). On Linux: `sudo apt install ./game-night-access-adapter_0.2.7_amd64.deb` (Python 3 required). Or run the Windows MSI / `setup.exe`.
+On Windows the installer installs Python automatically if it is missing. **adb** is included (Android platform-tools). On Linux: `sudo apt install ./game-night-access-adapter_0.2.8_amd64.deb` (Python 3 required). Or run the Windows MSI / `setup.exe`.
 
 ```bash
 python3 -m pip install -r requirements.txt
