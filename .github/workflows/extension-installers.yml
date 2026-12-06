@@ -5,17 +5,32 @@ name: Extension installers
 
 on:
   workflow_dispatch:
+  release:
+    types: [published]
   push:
     paths:
       - ".github/workflows/extension-installers.yml"
       - "packaging/extension/**"
-      - "releases/extension/**"
+
+permissions:
+  contents: read
 
 jobs:
   linux:
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'extension-v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Download the latest extension release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '[.[] | select(.tagName | startswith("extension-v"))][0].tagName')
+          echo "Testing $tag"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir releases/extension
+          cp packaging/extension/extension-id.txt releases/extension/extension-id.txt
 
       - name: Install the .deb
         run: |
@@ -45,9 +60,20 @@ jobs:
           PY
 
   windows:
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'extension-v')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Download the latest extension release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '[.[] | select(.tagName | startswith("extension-v"))][0].tagName')
+          echo "Testing $tag"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir releases/extension
+          cp packaging/extension/extension-id.txt releases/extension/extension-id.txt
 
       - name: Unpack setup.exe and install
         shell: pwsh

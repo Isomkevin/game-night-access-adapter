@@ -13,8 +13,8 @@ bash packaging/launcher/build.sh mac
 bash packaging/launcher/build.sh linux
 ```
 
-Output: `dist/launcher/` (gitignored). Optionally copy release builds into
-`releases/launcher/` for downloads from the branch.
+Output: `dist/launcher/` (gitignored). Publish builds as GitHub Releases
+(see [docs/installers.md](../../docs/installers.md#publishing-a-release)); do not commit them.
 
 ## What gets bundled
 

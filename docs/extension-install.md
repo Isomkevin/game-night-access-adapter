@@ -1,7 +1,7 @@
 # Installing the Chrome extension
 
 The browser extension in `extension/` ships separately from the desktop adapter.
-Its packages are in `releases/extension/`:
+Its packages are published on [GitHub Releases](https://github.com/Isomkevin/game-night-access-adapter/releases) (tags `extension-vX.Y.Z`; the signed 0.1.0 packages are under [`extension-v0.1.0`](https://github.com/Isomkevin/game-night-access-adapter/releases/tag/extension-v0.1.0)):
 
 | File | For |
 | --- | --- |

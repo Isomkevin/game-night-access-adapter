@@ -2,7 +2,7 @@
 
 Windows and Linux packages install the desktop app, a Python virtual environment, and a shortcut that opens at login. The app runs in the signed-in user session. That is required so the keys it holds are delivered to the focused game. It is not a background system service.
 
-Installer **scripts** live in `packaging/`. Built files go to `dist/installers/` (gitignored). Copies of the current Linux `.deb`, Windows zip, and `setup.exe` are in [`releases/`](../releases/) so they can be downloaded from the branch. Each package copies the current `access_adapter` tree, including the live-tilt window.
+Installer **scripts** live in `packaging/`. Built files go to `dist/installers/` (gitignored). Published packages are on [GitHub Releases](https://github.com/Isomkevin/game-night-access-adapter/releases) (tags `adapter-vX.Y.Z`); they are not committed to the repo. Each package copies the current `access_adapter` tree, including the live-tilt window.
 
 ```bash
 bash packaging/build-installers.sh
@@ -10,7 +10,7 @@ bash packaging/build-installers.sh
 
 ## Linux
 
-Current packages: [`game-night-access-adapter_0.2.7_amd64.deb`](../releases/game-night-access-adapter_0.2.7_amd64.deb), [`game-night-access-adapter-0.2.7-setup.exe`](../releases/game-night-access-adapter-0.2.7-setup.exe), and [`game-night-access-adapter-0.2.7-windows.zip`](../releases/game-night-access-adapter-0.2.7-windows.zip). Previous packages remain under [`releases/`](../releases/).
+Current packages: [`game-night-access-adapter_0.2.7_amd64.deb`](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.7/game-night-access-adapter_0.2.7_amd64.deb), [`game-night-access-adapter-0.2.7-setup.exe`](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.7/game-night-access-adapter-0.2.7-setup.exe), and [`game-night-access-adapter-0.2.7-windows.zip`](https://github.com/Isomkevin/game-night-access-adapter/releases/download/adapter-v0.2.7/game-night-access-adapter-0.2.7-windows.zip). Previous versions: [Releases page](https://github.com/Isomkevin/game-night-access-adapter/releases).
 
 | Path | Role |
 |------|------|
@@ -81,3 +81,15 @@ curl http://127.0.0.1:8765/api/v1/health
 ```
 
 See [local-api.md](local-api.md).
+
+## Publishing a release
+
+Installers are build outputs, so they live on [GitHub Releases](https://github.com/Isomkevin/game-night-access-adapter/releases), not in git (`releases/` is gitignored; committing them grew the repo to ~90 MB).
+
+1. Bump `__version__` in `access_adapter/version.py` (adapter) or `version` in `extension/manifest.json` (extension) and merge to `main`.
+2. Build: `bash packaging/build-installers.sh` (adapter) or `bash packaging/extension/build.sh` (extension).
+3. Copy the built files into `releases/` (adapter) or `releases/extension/` (extension), keeping their names.
+4. `gh auth login` once, then `bash scripts/publish-releases.sh --dry-run` to check, and `bash scripts/publish-releases.sh` to publish. Each version becomes one release (`adapter-vX.Y.Z` / `extension-vX.Y.Z`); versions already published are skipped.
+5. Update the download links in the root `README.md`.
+
+Publishing a release triggers the installer workflows (`windows-hold-test.yml`, `extension-installers.yml`), which download the files from the release and test them on real runners.

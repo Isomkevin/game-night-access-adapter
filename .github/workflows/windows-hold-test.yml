@@ -13,10 +13,15 @@ on:
       - ".github/workflows/windows-hold-test.yml"
       - "access_adapter/keys.py"
       - "packaging/windows/**"
-      - "releases/*-windows.zip"
+  release:
+    types: [published]
+
+permissions:
+  contents: read
 
 jobs:
   hold:
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'adapter-v')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,14 +33,26 @@ jobs:
       - name: Pick release zip
         id: pick
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $v = "${{ github.event.inputs.version }}"
           if (-not $v) {
             $text = Get-Content access_adapter/version.py -Raw
             if ($text -match '__version__\s*=\s*"([^"]+)"') { $v = $Matches[1] }
           }
+          New-Item -ItemType Directory -Force releases | Out-Null
+          gh release view "adapter-v$v" --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -ne 0) {
+            # The version in version.py is not published yet (e.g. a PR that bumps it): test the newest release.
+            $latest = gh release list --repo $env:GITHUB_REPOSITORY --limit 100 --json tagName --jq '[.[] | select(.tagName | startswith("adapter-v"))][0].tagName'
+            if (-not $latest) { throw "no adapter-v* release published yet; run scripts/publish-releases.sh" }
+            Write-Host "::warning::adapter-v$v is not published; testing $latest"
+            $v = $latest.Substring('adapter-v'.Length)
+          }
+          gh release download "adapter-v$v" --repo $env:GITHUB_REPOSITORY --pattern "*-windows.zip" --dir releases
           $zip = "releases/game-night-access-adapter-$v-windows.zip"
-          if (-not (Test-Path $zip)) { throw "missing $zip" }
+          if (-not (Test-Path $zip)) { throw "release adapter-v$v has no $zip" }
           "zip=$zip" >> $env:GITHUB_OUTPUT
           Write-Host "Testing $zip"
 
