@@ -1,9 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Game Night Access Adapter",
-  "version": "0.2.1",
-  "description": "Remap camera, voice, and phone inputs onto keyboard controls. With the desktop adapter, play any game.",
-  "permissions": ["storage", "tabs", "activeTab"],
+  "version": "0.3.0",
+  "description": "Remap camera, voice, phone and on-screen inputs onto keyboard controls for racing, platformer, arcade, puzzle or any keyboard game.",
+  "permissions": [
+    "storage",
+    "tabs",
+    "activeTab"
+  ],
   "host_permissions": [
     "http://*/*",
     "https://*/*"
@@ -22,7 +26,9 @@
   },
   "commands": {
     "toggle-voice": {
-      "suggested_key": { "default": "Alt+Shift+V" },
+      "suggested_key": {
+        "default": "Alt+Shift+V"
+      },
       "description": "Start or stop voice control in the game tab"
     }
   },
@@ -41,17 +47,24 @@
         "http://*/*",
         "https://*/*"
       ],
-      "js": ["content/inject.js", "content/camera-dock.js", "content/voice-phrases.js", "content/voice.js"],
-      "run_at": "document_idle"
-    }
-  ],
-  "web_accessible_resources": [
+      "js": [
+        "content/page-hook.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
     {
-      "resources": ["content/page-hook.js"],
       "matches": [
         "http://*/*",
         "https://*/*"
-      ]
+      ],
+      "js": [
+        "content/inject.js",
+        "content/camera-dock.js",
+        "content/voice-phrases.js",
+        "content/voice.js"
+      ],
+      "run_at": "document_idle"
     }
   ]
 }

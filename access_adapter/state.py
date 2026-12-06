@@ -44,6 +44,7 @@ class AppState:
         self.bridge_error = ""
         self.bridge = None
         self.remote = None
+        self.keyboard = None
         self.api_base_url = ""
         self._lock = threading.Lock()
 
@@ -54,6 +55,14 @@ class AppState:
 
             self.bridge = SensorBridge(self)
         return self.bridge
+
+    def ensure_keyboard(self):
+        """The OS keyboard shared by tilt holds and API presses (see ``SharedKeyboard``)."""
+        if self.keyboard is None:
+            from access_adapter.keys import SharedKeyboard
+
+            self.keyboard = SharedKeyboard()
+        return self.keyboard
 
     def ensure_remote(self):
         """Key presses requested over the API (voice control), separate from tilt holds."""

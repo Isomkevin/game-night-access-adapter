@@ -1,13 +1,15 @@
 {
   "name": "game-night-access-adapter",
   "version": "1.0.0",
+  "private": true,
   "description": "Accessibility adapter for gaming controls: remap camera, voice, phone, and on-screen inputs onto keyboard controls for browser games — designed for players with disabilities. Includes a LibreCorsa demo.",
-  "main": "index.js",
-  "directories": {
-    "doc": "docs"
-  },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node scripts/run-tests.mjs",
+    "test:js": "node scripts/run-tests.mjs js",
+    "test:py": "node scripts/run-tests.mjs py"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "repository": {
     "type": "git",
@@ -15,7 +17,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "bugs": {
     "url": "https://github.com/Isomkevin/game-night-access-adapter/issues"
   },

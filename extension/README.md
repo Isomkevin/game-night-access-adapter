@@ -24,11 +24,15 @@ After every `git pull` that touches `extension/`, click **Reload** on the extens
 
 ## Using it
 
+Pick the **Game type** in the popup (or Setup → Customize). The on-screen pad, default mappings and keys follow it; see the [game types table](../README.md#game-types).
+
+With the Game Night desktop adapter running, every input (popup pad, phone page, camera, voice) presses real OS keys in the focused game window. Without it, inputs go to the pinned browser tab. A press never goes both ways; see [How keys reach the game](../docs/PROJECT_OVERVIEW.md#how-keys-reach-the-game).
+
 | Surface | What it does |
 | --- | --- |
 | Toolbar popup | On-screen controls (Hold or Latch), **Use this tab**, **Camera overlay**, Stop all inputs, Open game, Reconnect, Setup |
 | Options page | Guided Welcome → Choose → Setup → Customize → Ready; presets; Advanced connection |
-| Badge `OFF` | Access bridge down — on-screen controls still work |
+| Badge `OFF` | Access bridge down — camera / phone / voice pages can't reach the extension. On-screen controls still work (no bridge needed) |
 | Badge `ON` | Access bridge connected |
 
 **Bridge URL (Setup → Advanced):** default `ws://127.0.0.1:18765`. For the hosted Render bridge use `wss://game-night-bridge.onrender.com`.
@@ -43,7 +47,7 @@ extension/
   background.js          Service worker: WS client, remap, tab messaging
   content/
     inject.js            Receives gnaa-apply; dispatches keys + postMessage
-    page-hook.js         MAIN-world fallback listener (web_accessible)
+    page-hook.js         MAIN-world key dispatcher: one KeyboardEvent per key with keyCode/which
   popup/                 Play companion (controls + status)
   options/               Guided setup + remap + presets
   styles/tokens.css      Shared design tokens
@@ -53,6 +57,9 @@ extension/
     status.js            Plain-language status copy
     keys.js              code ↔ KeyboardEvent helpers
     camera-keys.js       Camera hold expiry and original-code release
+    input-router.js      One route per key: desktop adapter or pinned tab, never both
+    game-profiles.js     Game types (racing, platformer, top-down, puzzle, custom): actions, keys, default mappings
+    profile-store.js     Active game type, per-type customizations, per-site memory
   icons/                 Toolbar icons
 ```
 
@@ -63,7 +70,7 @@ extension/
 | `storage` | Persist remap + key code profiles |
 | `tabs` | Find / focus game tabs |
 | `activeTab` | Help **Use this tab** pin the page behind the popup |
-| Host access (`http://*/*`, `https://*/*`) | Content script + page-hook on any browser game |
+| Host access (`http://*/*`, `https://*/*`) | Content script (key injection, voice, camera dock) on any browser game; desktop adapter API on `127.0.0.1:8765` |
 
 ## Message types (internal)
 

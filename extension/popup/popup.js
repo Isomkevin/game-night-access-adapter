@@ -4,6 +4,9 @@ import {
   describePinnedTab,
   GAME_OPEN_URL,
 } from '../lib/status.js';
+import { GAME_PROFILES, getProfile } from '../lib/game-profiles.js';
+import { keyCodeLabel } from '../lib/actions.js';
+import { PROFILE_KEYS } from '../lib/profile-store.js';
 
 /** @type {'hold'|'latch'} */
 let buttonMode = 'hold';
@@ -152,7 +155,7 @@ function updatePinHint(s) {
     hint.textContent = 'Browser fallback: demo game tab. Pin any game with Use this tab, or start the desktop adapter.';
     return;
   }
-  hint.textContent = 'Start the desktop adapter (0.2.7+) for any game, or pin a browser tab.';
+  hint.textContent = 'Start the desktop adapter (0.2.8+) for any game, or pin a browser tab.';
 }
 
 async function refreshStatus() {
@@ -185,8 +188,51 @@ async function refreshStatus() {
   }
 }
 
-document.querySelectorAll('button.hold').forEach(bindHold);
-document.querySelectorAll('button.pulse').forEach(bindPulse);
+/** Build the on-screen pad from the active game profile: held actions hold, taps tap. */
+async function renderPad() {
+  const data = await chrome.storage.local.get([PROFILE_KEYS.gameProfile, PROFILE_KEYS.keyCodes]);
+  const profile = getProfile(data[PROFILE_KEYS.gameProfile]);
+  const keyCodes = data[PROFILE_KEYS.keyCodes] || {};
+  const select = document.getElementById('profile-select');
+  select.innerHTML = '';
+  for (const p of Object.values(GAME_PROFILES)) {
+    const o = document.createElement('option');
+    o.value = p.id;
+    o.textContent = p.label;
+    o.selected = p.id === profile.id;
+    select.append(o);
+  }
+  const root = document.getElementById('pad-buttons');
+  root.innerHTML = '';
+  let row = null;
+  profile.actions.forEach((action, i) => {
+    if (i % 3 === 0) {
+      row = document.createElement('div');
+      row.className = 'row';
+      root.append(row);
+    }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = action.hold ? 'hold' : 'pulse';
+    btn.dataset.action = action.id;
+    const key = keyCodeLabel(keyCodes[action.id] || action.key);
+    btn.setAttribute('aria-label', `${action.label} (${key})`);
+    if (action.hold) btn.setAttribute('aria-pressed', 'false');
+    btn.textContent = action.label;
+    const small = document.createElement('small');
+    small.textContent = key;
+    btn.append(small);
+    (action.hold ? bindHold : bindPulse)(btn);
+    row.append(btn);
+  });
+}
+
+document.getElementById('profile-select').addEventListener('change', async (e) => {
+  await releaseAllLatched();
+  const res = await chrome.runtime.sendMessage({ type: 'gnaa-set-profile', profile: e.target.value });
+  if (res?.ok) showHint(`${getProfile(res.profile).label} controls${res.host ? ` (remembered for ${res.host})` : ''}.`);
+  await renderPad();
+});
 
 document.getElementById('mode-hold').addEventListener('click', async () => {
   await releaseAllLatched();
@@ -209,7 +255,8 @@ document.getElementById('use-this-tab').addEventListener('click', async () => {
       showHint(res?.error || 'Could not pin this tab.');
       return;
     }
-    showHint(`Pinned ${res.targetTabHost || res.targetTabTitle || 'tab'}.`);
+    showHint(`Pinned ${res.targetTabHost || res.targetTabTitle || 'tab'}.${res.profile ? ` Using ${getProfile(res.profile).label} controls.` : ''}`);
+    await renderPad();
   } catch (err) {
     showHint(String(err?.message || err || 'Could not pin this tab.'));
   }
@@ -274,5 +321,6 @@ document.getElementById('open-game').addEventListener('click', async () => {
 });
 
 setMode('hold');
+renderPad();
 refreshStatus();
 setInterval(refreshStatus, 2000);

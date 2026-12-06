@@ -165,7 +165,11 @@ class AdapterApiHandler(BaseHTTPRequestHandler):
             press_state = str(body.get("state", "pulse"))
             if press_state != "up" and not state.config.injection_enabled:
                 raise ApiError(409, "INJECTION_OFF", "Key injection is off. Turn on Send keys in the adapter.")
-            result = remote.press(str(body.get("mapping", "")), press_state)
+            if "keys" in body:
+                # Any key by name (extension game profiles); `mapping` presses a saved mapping.
+                result = remote.press_keys(body["keys"], press_state)
+            else:
+                result = remote.press(str(body.get("mapping", "")), press_state)
             return 200, {**result, "held": remote.held_mappings()}
         if method == "POST" and path == "/api/v1/calibrate":
             sample = None

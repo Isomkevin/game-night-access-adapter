@@ -1,6 +1,7 @@
 /**
  * Vendored from packages/shared/protocol.js — rebuild by copying after shared edits.
  */
+import { DEFAULT_PROFILE_ID, profileRemap } from './game-profiles.js';
 
 export const PROTOCOL_VERSION = 1;
 
@@ -91,35 +92,11 @@ export function createStatus(payload) {
 }
 
 /**
- * Default remap profile: logical input → game action.
+ * Default remap: the racing profile (LibreCorsa demo). Other genres: lib/game-profiles.js.
  * Camera gestures beyond tiltLeft/tiltRight are intentionally unmapped by default
  * so users assign them without accidental triggers.
  */
-export const DEFAULT_REMAP = Object.freeze({
-  'demo:steerLeft': 'steerLeft',
-  'demo:steerRight': 'steerRight',
-  'demo:throttle': 'throttle',
-  'demo:brake': 'brake',
-  'demo:boost': 'boost',
-  'demo:pause': 'pause',
-  'camera:tiltLeft': 'steerLeft',
-  'camera:tiltRight': 'steerRight',
-  'voice:turnLeft': 'steerLeft',
-  'voice:turnRight': 'steerRight',
-  'voice:go': 'throttle',
-  'voice:stop': 'brake',
-  'voice:boost': 'boost',
-  'voice:pause': 'pause',
-  'voice:gearUp': 'shiftUp',
-  'voice:gearDown': 'shiftDown',
-  'voice:aero': 'aero',
-  'voice:restart': 'restart',
-  'phone:tiltLeft': 'steerLeft',
-  'phone:tiltRight': 'steerRight',
-  'phone:throttle': 'throttle',
-  'phone:brake': 'brake',
-  'phone:boost': 'boost',
-});
+export const DEFAULT_REMAP = Object.freeze(profileRemap(DEFAULT_PROFILE_ID));
 
 /** Logical input ids offered in the remap UI (human-readable labels) */
 export const LOGICAL_INPUTS = Object.freeze([
@@ -176,25 +153,41 @@ export const LOGICAL_INPUTS = Object.freeze([
   { id: 'voice:gearDown', label: 'Say “gear down”', source: 'voice' },
   { id: 'voice:aero', label: 'Say “wing” / “aero”', source: 'voice' },
   { id: 'voice:restart', label: 'Say “restart” / “again”', source: 'voice' },
+  { id: 'voice:jump', label: 'Say “jump”', source: 'voice' },
+  { id: 'voice:up', label: 'Say “up”', source: 'voice' },
+  { id: 'voice:down', label: 'Say “down”', source: 'voice' },
+  { id: 'voice:fire', label: 'Say “fire” / “shoot” / “attack”', source: 'voice' },
+  { id: 'voice:use', label: 'Say “use” / “interact”', source: 'voice' },
+  { id: 'voice:select', label: 'Say “select” / “okay” / “enter”', source: 'voice' },
+  { id: 'voice:back', label: 'Say “back” / “cancel”', source: 'voice' },
+  { id: 'voice:undo', label: 'Say “undo”', source: 'voice' },
   { id: 'phone:tiltLeft', label: 'Phone — Tilt left', source: 'phone' },
   { id: 'phone:tiltRight', label: 'Phone — Tilt right', source: 'phone' },
-  { id: 'phone:throttle', label: 'Phone — Throttle button', source: 'phone' },
-  { id: 'phone:brake', label: 'Phone — Brake button', source: 'phone' },
-  { id: 'phone:boost', label: 'Phone — Boost button', source: 'phone' },
+  { id: 'phone:throttle', label: 'Phone — Racing button 1 (Throttle)', source: 'phone' },
+  { id: 'phone:brake', label: 'Phone — Racing button 2 (Brake)', source: 'phone' },
+  { id: 'phone:boost', label: 'Phone — Racing button 3 (Boost)', source: 'phone' },
+  { id: 'phone:up', label: 'Phone — Gamepad up', source: 'phone' },
+  { id: 'phone:down', label: 'Phone — Gamepad down', source: 'phone' },
+  { id: 'phone:left', label: 'Phone — Gamepad left', source: 'phone' },
+  { id: 'phone:right', label: 'Phone — Gamepad right', source: 'phone' },
+  { id: 'phone:a', label: 'Phone — Gamepad A', source: 'phone' },
+  { id: 'phone:b', label: 'Phone — Gamepad B', source: 'phone' },
+  { id: 'phone:start', label: 'Phone — Gamepad Start', source: 'phone' },
 ]);
 
 /**
  * Resolve a raw logical input through the player's remap table.
  * @param {Record<string, string>} remap
  * @param {string} logicalId  e.g. camera:tiltLeft
+ * @param {Record<string, string>} [defaults]  the active profile's remap (racing if omitted)
  * @returns {string|null} game action id
  */
-export function resolveRemap(remap, logicalId) {
+export function resolveRemap(remap, logicalId, defaults = DEFAULT_REMAP) {
   if (remap && Object.prototype.hasOwnProperty.call(remap, logicalId)) {
     const v = remap[logicalId];
     if (!v) return null;
     return v;
   }
-  if (DEFAULT_REMAP[logicalId]) return DEFAULT_REMAP[logicalId];
+  if (defaults[logicalId]) return defaults[logicalId];
   return null;
 }

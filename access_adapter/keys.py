@@ -127,9 +127,17 @@ class KeyInjector:
 
     def _tap(self, name: str) -> None:
         if name in self._held:
-            self._release(name)
-        self._press(name)
-        self._release(name)
+            # Already down for this injector: a tap would lift the hold.
+            return
+        tap = getattr(self._controller, "tap", None)
+        if callable(tap):
+            tap(name)
+            return
+        self._controller.press(name)
+        try:
+            self._controller.release(name)
+        except Exception:
+            pass
 
     def _press(self, name: str) -> None:
         self._controller.press(name)
@@ -141,6 +149,56 @@ class KeyInjector:
             self._controller.release(name)
         except Exception:
             pass
+
+
+class SharedKeyboard:
+    """The one OS keyboard every part of the app holds keys on.
+
+    Phone tilt (``SensorBridge``) and extension/voice presses (``RemotePresses``)
+    each keep their own ``KeyInjector``. Without a shared count, one of them
+    releasing W would lift it while the other still wants it down, and on
+    Windows two repeat threads would fight over the same scan code. Here a key
+    goes down for its first holder and up after its last.
+    """
+
+    def __init__(self, controller: _KeyController | None = None) -> None:
+        self._controller = controller if controller is not None else _default_controller()
+        self._counts: dict[str, int] = {}
+        self._lock = threading.RLock()
+
+    @property
+    def held(self) -> dict[str, int]:
+        with self._lock:
+            return dict(self._counts)
+
+    def press(self, key: Any) -> None:
+        name = str(key)
+        with self._lock:
+            count = self._counts.get(name, 0)
+            self._counts[name] = count + 1
+            if count == 0:
+                self._controller.press(name)
+
+    def release(self, key: Any) -> None:
+        name = str(key)
+        with self._lock:
+            count = self._counts.get(name, 0)
+            if count == 0:
+                return
+            if count > 1:
+                self._counts[name] = count - 1
+                return
+            del self._counts[name]
+            self._controller.release(name)
+
+    def tap(self, key: Any) -> None:
+        """Type a key once, unless someone is holding it (a tap would lift their hold)."""
+        name = str(key)
+        with self._lock:
+            if self._counts.get(name):
+                return
+            self._controller.press(name)
+            self._controller.release(name)
 
 
 class _PynputController:

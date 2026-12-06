@@ -17,20 +17,10 @@ import {
   importProfileJson,
   remapEntriesFromProfile,
 } from '../lib/profiles.js';
+import { GAME_PROFILES } from '../../shared/game-profiles.js';
 
-const GAME_ACTIONS = [
-  { id: '', label: '(unmapped)' },
-  { id: 'steerLeft', label: 'Steer left' },
-  { id: 'steerRight', label: 'Steer right' },
-  { id: 'throttle', label: 'Throttle' },
-  { id: 'brake', label: 'Brake' },
-  { id: 'boost', label: 'Boost' },
-  { id: 'pause', label: 'Pause menu' },
-  { id: 'shiftUp', label: 'Gear up' },
-  { id: 'shiftDown', label: 'Gear down' },
-  { id: 'aero', label: 'Active aero / DRS' },
-  { id: 'restart', label: 'Restart' },
-];
+// Actions from every game profile, grouped (the bridge serves packages/shared at /shared/).
+const GAME_ACTION_GROUPS = Object.values(GAME_PROFILES).map((p) => ({ label: p.label, actions: p.actions }));
 
 /**
  * @param {object} api
@@ -259,12 +249,23 @@ export function mountSetupUI(root, api) {
 
         const bind = document.createElement('select');
         bind.setAttribute('aria-label', `${g.label} game action`);
-        for (const a of GAME_ACTIONS) {
-          const o = document.createElement('option');
-          o.value = a.id;
-          o.textContent = a.label;
-          if ((p.bindings[g.id] || '') === a.id) o.selected = true;
-          bind.append(o);
+        const none = document.createElement('option');
+        none.value = '';
+        none.textContent = '(unmapped)';
+        bind.append(none);
+        const current = p.bindings[g.id] || '';
+        let placed = !current;
+        for (const group of GAME_ACTION_GROUPS) {
+          const og = document.createElement('optgroup');
+          og.label = group.label;
+          for (const a of group.actions) {
+            const o = document.createElement('option');
+            o.value = a.id;
+            o.textContent = a.label;
+            if (!placed && current === a.id) { o.selected = true; placed = true; }
+            og.append(o);
+          }
+          bind.append(og);
         }
         bind.addEventListener('change', () => {
           if (bind.value) p.bindings[g.id] = bind.value;

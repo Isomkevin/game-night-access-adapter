@@ -1,60 +1,37 @@
 /**
  * Vendored from packages/shared/actions.js — rebuild by copying after shared edits.
- * Defaults match LibreCorsa onboarding keys (WASD + Space boost). No game edits required.
+ *
+ * Racing-profile names kept for older imports. New code reads actions from the
+ * active game profile (lib/game-profiles.js).
  */
+import { GAME_PROFILES, ALL_DEFAULT_KEY_CODES, profileActionLabels } from './game-profiles.js';
 
-export const GAME_ACTIONS = Object.freeze([
-  'steerLeft',
-  'steerRight',
-  'throttle',
-  'brake',
-  'boost',
-  'pause',
-  'shiftUp',
-  'shiftDown',
-  'aero',
-  'restart',
-]);
+const racing = GAME_PROFILES.racing.actions;
 
+/** Racing profile actions (LibreCorsa demo). */
+export const GAME_ACTIONS = Object.freeze(racing.map((x) => x.id));
+
+/** Labels for every action in every profile (racing wins on shared ids). */
 export const ACTION_LABELS = Object.freeze({
-  steerLeft: 'Steer left',
-  steerRight: 'Steer right',
-  throttle: 'Throttle',
-  brake: 'Brake',
-  boost: 'Boost (hold)',
-  pause: 'Pause menu',
-  shiftUp: 'Gear up',
-  shiftDown: 'Gear down',
-  aero: 'Active aero / DRS',
-  restart: 'Restart',
+  ...Object.assign({}, ...Object.keys(GAME_PROFILES).reverse().map((id) => profileActionLabels(id))),
 });
 
-export const DEFAULT_KEY_CODES = Object.freeze({
-  steerLeft: 'KeyA',
-  steerRight: 'KeyD',
-  throttle: 'KeyW',
-  brake: 'KeyS',
-  boost: 'Space',
-  pause: 'Escape',
-  shiftUp: 'KeyE',
-  shiftDown: 'KeyQ',
-  aero: 'KeyX',
-  restart: 'Backspace',
-});
+/** Default key for every action in every profile. */
+export const DEFAULT_KEY_CODES = ALL_DEFAULT_KEY_CODES;
 
 export function keyCodeLabel(code) {
   if (!code) return '—';
   if (code.startsWith('Key')) return code.slice(3);
-  if (code === 'Space') return 'Space';
-  if (code === 'Escape') return 'Esc';
-  if (code === 'Backspace') return '⌫';
-  return code;
+  if (code.startsWith('Digit')) return code.slice(5);
+  const named = {
+    Space: 'Space', Escape: 'Esc', Backspace: '⌫', Enter: 'Enter', Tab: 'Tab',
+    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
+    ShiftLeft: 'Shift', ControlLeft: 'Ctrl', AltLeft: 'Alt',
+  };
+  return named[code] || code;
 }
 
-export const HOLD_ACTIONS = new Set([
-  'steerLeft',
-  'steerRight',
-  'throttle',
-  'brake',
-  'boost',
-]);
+/** Actions held down while pressed, across all profiles. */
+export const HOLD_ACTIONS = new Set(
+  Object.values(GAME_PROFILES).flatMap((p) => p.actions.filter((x) => x.hold).map((x) => x.id))
+);

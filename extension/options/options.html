@@ -79,9 +79,19 @@
         <section class="view" id="view-customize" data-view-panel="customize" hidden>
           <h2>Customize your controls</h2>
           <p class="lede">
-            Choose a game action for each input. Changes save on this device. Use Test to send a
-            short pulse through the real control path (focus the game while driving).
+            Pick the kind of game you are playing, then choose a game action for each input.
+            Changes save on this device. Use Test to send a short press through the real control
+            path (focus the game first).
           </p>
+
+          <div class="profile-picker gnaa-card">
+            <label for="profile-select">Game type</label>
+            <div class="preset-fields">
+              <select id="profile-select" aria-describedby="profile-help"></select>
+              <button type="button" class="gnaa-btn gnaa-btn--ghost" id="profile-reset">Reset this game type</button>
+            </div>
+            <p class="gnaa-hint" id="profile-help"></p>
+          </div>
 
           <div class="preset-bar gnaa-card">
             <label for="preset-select">Saved preset</label>
@@ -95,10 +105,11 @@
 
           <div id="remap-table" class="remap-root" role="region" aria-label="Control remapping"></div>
 
-          <details class="advanced-block">
-            <summary>Advanced: match keys rebound in the game</summary>
+          <details class="advanced-block" open>
+            <summary>Keys sent to the game</summary>
             <p class="gnaa-hint">
-              Change these to match the keys your game expects. Defaults use common WASD bindings.
+              Match the keys your game expects. Pick from the list, or choose <strong>Press a key</strong>
+              and press it on your keyboard.
             </p>
             <div id="keys-table" class="table" role="region" aria-label="Key codes sent to the game"></div>
           </details>
@@ -122,7 +133,7 @@
         <!-- Ready -->
         <section class="view" id="view-ready" data-view-panel="ready" hidden>
           <h2>Ready to play?</h2>
-          <p class="lede">Check each item, then open the game and use your controls while driving.</p>
+          <p class="lede">Check each item, then open the game and use your controls while playing.</p>
           <ul class="checklist" id="ready-checklist" aria-live="polite"></ul>
           <div class="cta-row">
             <button type="button" class="gnaa-btn gnaa-btn--amber" id="btn-open-game">Open game</button>

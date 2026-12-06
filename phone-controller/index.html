@@ -15,8 +15,10 @@
     </header>
 
     <p class="hint">
-      Phone and computer must be on the same Wi‑Fi. Keep the game focused and driving.
-      Tilt left/right to steer. Use large buttons for throttle, brake, and boost.
+      Phone and computer must be on the same Wi‑Fi. Keep the game focused.
+      Tilt left/right to steer or move. <strong>Racing</strong> shows throttle, brake and boost;
+      <strong>Gamepad</strong> shows a D-pad with A, B and Start for any other game.
+      What each button does follows the game type chosen in the extension.
     </p>
 
     <section class="mode-bar" aria-label="Button behavior">
@@ -24,6 +26,13 @@
       <div class="mode-toggle" role="group" aria-labelledby="mode-label">
         <button type="button" id="mode-hold" class="mode-btn" aria-pressed="true">Hold</button>
         <button type="button" id="mode-latch" class="mode-btn" aria-pressed="false">Latch</button>
+      </div>
+    </section>
+    <section class="mode-bar" aria-label="Controller layout">
+      <span class="mode-label" id="layout-label">Layout</span>
+      <div class="mode-toggle" role="group" aria-labelledby="layout-label">
+        <button type="button" id="layout-racing" class="mode-btn" aria-pressed="true">Racing</button>
+        <button type="button" id="layout-gamepad" class="mode-btn" aria-pressed="false">Gamepad</button>
       </div>
     </section>
     <p class="hint" id="mode-hint">Hold mode: press and hold. Latch mode: tap to press, tap again to release.</p>
@@ -34,10 +43,24 @@
       <strong id="steer-label">Centered</strong>
     </div>
 
-    <div class="buttons">
-      <button type="button" id="throttle" class="hold big" aria-pressed="false">Throttle</button>
-      <button type="button" id="brake" class="hold big" aria-pressed="false">Brake</button>
-      <button type="button" id="boost" class="hold" aria-pressed="false">Boost</button>
+    <div class="buttons" id="buttons-racing">
+      <button type="button" id="throttle" data-action="throttle" class="hold big" aria-pressed="false">Throttle</button>
+      <button type="button" id="brake" data-action="brake" class="hold big" aria-pressed="false">Brake</button>
+      <button type="button" id="boost" data-action="boost" class="hold" aria-pressed="false">Boost</button>
+    </div>
+
+    <div class="gamepad" id="buttons-gamepad" hidden>
+      <div class="dpad" role="group" aria-label="Direction pad">
+        <button type="button" data-action="up" class="hold dpad-up" aria-label="Up" aria-pressed="false">▲</button>
+        <button type="button" data-action="left" class="hold dpad-left" aria-label="Left" aria-pressed="false">◀</button>
+        <button type="button" data-action="right" class="hold dpad-right" aria-label="Right" aria-pressed="false">▶</button>
+        <button type="button" data-action="down" class="hold dpad-down" aria-label="Down" aria-pressed="false">▼</button>
+      </div>
+      <div class="face" role="group" aria-label="Buttons">
+        <button type="button" data-action="a" class="hold big" aria-pressed="false">A</button>
+        <button type="button" data-action="b" class="hold big" aria-pressed="false">B</button>
+        <button type="button" data-action="start" class="hold" aria-pressed="false">Start</button>
+      </div>
     </div>
 
     <button type="button" id="release-all" class="stop">Stop all inputs</button>

@@ -6,57 +6,11 @@
 const PULSE_MS = 120;
 const heldCodes = new Set();
 
-const NAMED_CODE_TO_KEY = {
-  Space: ' ',
-  Escape: 'Escape',
-  Backspace: 'Backspace',
-  Tab: 'Tab',
-  Enter: 'Enter',
-  ShiftLeft: 'Shift',
-  ShiftRight: 'Shift',
-  ControlLeft: 'Control',
-  ControlRight: 'Control',
-  AltLeft: 'Alt',
-  AltRight: 'Alt',
-  MetaLeft: 'Meta',
-  MetaRight: 'Meta',
-  ArrowLeft: 'ArrowLeft',
-  ArrowRight: 'ArrowRight',
-  ArrowUp: 'ArrowUp',
-  ArrowDown: 'ArrowDown',
-};
-
-/** @param {string} code */
-function codeToKey(code) {
-  if (!code) return '';
-  if (NAMED_CODE_TO_KEY[code]) return NAMED_CODE_TO_KEY[code];
-  if (code.startsWith('Key') && code.length === 4) return code.slice(3).toLowerCase();
-  if (code.startsWith('Digit') && code.length === 6) return code.slice(5);
-  if (code.startsWith('Numpad') && code.length === 7) return code.slice(6);
-  return code;
-}
-
-function injectPageHook() {
-  const script = document.createElement('script');
-  script.src = chrome.runtime.getURL('content/page-hook.js');
-  script.onload = () => script.remove();
-  (document.documentElement || document.head).appendChild(script);
-}
-
 function dispatchViaDom(code, keyType) {
-  const key = codeToKey(code);
-  const event = new KeyboardEvent(keyType, {
-    key,
-    code,
-    bubbles: true,
-    cancelable: true,
-    composed: true,
-  });
-  window.dispatchEvent(event);
-  // MAIN-world fallback path
-  window.postMessage(
-    { source: 'gnaa-extension', type: 'key', code, key, keyType },
-    '*'
+  // One event per key, built in the page's world by page-hook.js so games that read
+  // keyCode / which, or listen on document or a focused canvas, see it too.
+  document.dispatchEvent(
+    new CustomEvent('gnaa-key', { detail: JSON.stringify({ code, type: keyType }) })
   );
 }
 
@@ -96,7 +50,5 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
 });
-
-injectPageHook();
 
 chrome.runtime.sendMessage({ type: 'gnaa-content-ready', url: location.href }).catch(() => {});

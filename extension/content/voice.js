@@ -111,8 +111,23 @@
       releaseAll();
       send('pause', 'pulse');
     },
+    // Any-genre commands. Movement and jump are short presses (like steering) so the
+    // character takes one step or one hop; the rest are single taps.
+    jump: () => tap('jump'),
+    up: () => tap('up'),
+    down: () => tap('down'),
+    fire: () => send('fire', 'pulse'),
+    use: () => send('use', 'pulse'),
+    select: () => send('select', 'pulse'),
+    back: () => send('back', 'pulse'),
+    undo: () => send('undo', 'pulse'),
     stopListening: () => stop(),
   };
+
+  function tap(action) {
+    send(action, 'down');
+    setTimeout(() => send(action, 'up', true), STEER_PULSE_MS);
+  }
 
   function ensurePill() {
     let pill = document.getElementById(PILL_ID);

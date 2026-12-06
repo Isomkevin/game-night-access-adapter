@@ -26,3 +26,16 @@ test('words inside other words and unknown speech do not match', () => {
   assert.deepEqual(matchVoiceCommands(''), []);
   assert.deepEqual(matchVoiceCommands('hello there'), []);
 });
+
+test('any-genre commands for platformers, top-down and puzzle games', () => {
+  assert.deepEqual(matchVoiceCommands('jump'), ['jump']);
+  assert.deepEqual(matchVoiceCommands('go up then shoot'), ['up', 'fire']);
+  assert.deepEqual(matchVoiceCommands('okay back undo'), ['select', 'back', 'undo']);
+  assert.deepEqual(matchVoiceCommands('crouch'), ['down']);
+});
+
+test('racing phrases still win over the new single words', () => {
+  assert.deepEqual(matchVoiceCommands('gear up'), ['gearUp']);
+  assert.deepEqual(matchVoiceCommands('gear down'), ['gearDown']);
+  assert.deepEqual(matchVoiceCommands('go'), ['go']);
+});

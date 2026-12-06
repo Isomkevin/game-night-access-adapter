@@ -17,7 +17,7 @@ export const METHOD_META = Object.freeze({
     id: 'demo',
     title: 'On-screen controls',
     blurb: 'Large buttons in the extension popup. No phone or camera needed.',
-    needs: 'Chrome extension and the game focused while driving.',
+    needs: 'Chrome extension and the game focused.',
     readiness: 'available',
     readinessLabel: 'Available',
   },
@@ -40,7 +40,7 @@ export const METHOD_META = Object.freeze({
   voice: {
     id: 'voice',
     title: 'Voice commands',
-    blurb: 'Speak commands right in the game tab — “go”, “brake”, “left”, “boost”.',
+    blurb: 'Speak commands right in the game tab — “go”, “left”, “jump”, “select”.',
     needs: 'Google Chrome and microphone permission. No bridge needed.',
     readiness: 'experimental',
     readinessLabel: 'Experimental',
@@ -134,7 +134,7 @@ export function describeGame(s) {
     return {
       tone: 'ok',
       title: 'Game is open',
-      detail: 'Click the race so the game can receive controls, then start driving.',
+      detail: 'Click the game so it can receive controls, then start playing.',
     };
   }
   return {
@@ -160,7 +160,7 @@ export function describeMethodReady(method, s) {
     return {
       tone: 'ok',
       title: 'On-screen controls ready',
-      detail: 'Use the extension popup buttons while the game is focused and driving.',
+      detail: 'Use the extension popup buttons while the game is focused.',
     };
   }
   if (s.bridgeStatus === 'connected') {

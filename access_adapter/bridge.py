@@ -30,7 +30,7 @@ class SensorBridge:
     @property
     def injector(self) -> KeyInjector:
         if self._injector is None:
-            self._injector = KeyInjector()
+            self._injector = KeyInjector(self.state.ensure_keyboard())
         return self._injector
 
     def start(self) -> None:

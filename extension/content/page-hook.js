@@ -1,58 +1,55 @@
 /**
- * MAIN-world fallback: listen for postMessage from the content script and
- * dispatch KeyboardEvents from the page context (if untrusted events are ever ignored).
+ * MAIN-world key dispatcher (registered in manifest.json with "world": "MAIN").
+ *
+ * inject.js (isolated world) asks for a key with a `gnaa-key` event; this script builds
+ * the KeyboardEvent in the page's own world so the legacy fields older games read
+ * (`keyCode`, `which`) are visible to them — properties set from the isolated world are
+ * not. Exactly one event per key, fired at the focused element so it bubbles through
+ * document and window: games listening on any of them, or on a focused canvas, see it.
  */
-(function gnaaPageHook() {
-  if (window.__gnaaHookInstalled) return;
-  window.__gnaaHookInstalled = true;
+(function gnaaPageKeys() {
+  if (window.__gnaaPageKeys) return;
+  window.__gnaaPageKeys = true;
 
-  const NAMED_CODE_TO_KEY = {
-    Space: ' ',
-    Escape: 'Escape',
-    Backspace: 'Backspace',
-    Tab: 'Tab',
-    Enter: 'Enter',
-    ShiftLeft: 'Shift',
-    ShiftRight: 'Shift',
-    ControlLeft: 'Control',
-    ControlRight: 'Control',
-    AltLeft: 'Alt',
-    AltRight: 'Alt',
-    MetaLeft: 'Meta',
-    MetaRight: 'Meta',
-    ArrowLeft: 'ArrowLeft',
-    ArrowRight: 'ArrowRight',
-    ArrowUp: 'ArrowUp',
-    ArrowDown: 'ArrowDown',
+  const NAMED = {
+    Space: [' ', 32], Enter: ['Enter', 13], NumpadEnter: ['Enter', 13], Escape: ['Escape', 27],
+    Backspace: ['Backspace', 8], Tab: ['Tab', 9], Delete: ['Delete', 46], Insert: ['Insert', 45],
+    Home: ['Home', 36], End: ['End', 35], PageUp: ['PageUp', 33], PageDown: ['PageDown', 34],
+    ArrowLeft: ['ArrowLeft', 37], ArrowUp: ['ArrowUp', 38], ArrowRight: ['ArrowRight', 39], ArrowDown: ['ArrowDown', 40],
+    ShiftLeft: ['Shift', 16], ShiftRight: ['Shift', 16], ControlLeft: ['Control', 17], ControlRight: ['Control', 17],
+    AltLeft: ['Alt', 18], AltRight: ['Alt', 18], MetaLeft: ['Meta', 91], MetaRight: ['Meta', 92],
   };
 
-  /** @param {string} code */
-  function codeToKey(code) {
-    if (!code) return '';
-    if (NAMED_CODE_TO_KEY[code]) return NAMED_CODE_TO_KEY[code];
-    if (code.startsWith('Key') && code.length === 4) return code.slice(3).toLowerCase();
-    if (code.startsWith('Digit') && code.length === 6) return code.slice(5);
-    if (code.startsWith('Numpad') && code.length === 7) return code.slice(6);
-    return code;
+  /** @param {string} code  KeyboardEvent.code → [key, keyCode] */
+  function describe(code) {
+    if (NAMED[code]) return NAMED[code];
+    let m = /^Key([A-Z])$/.exec(code);
+    if (m) return [m[1].toLowerCase(), m[1].charCodeAt(0)];
+    m = /^Digit([0-9])$/.exec(code);
+    if (m) return [m[1], 48 + Number(m[1])];
+    m = /^Numpad([0-9])$/.exec(code);
+    if (m) return [m[1], 96 + Number(m[1])];
+    m = /^F([1-9]|1[0-2])$/.exec(code);
+    if (m) return [code, 111 + Number(m[1])];
+    return [code, 0];
   }
 
-  window.addEventListener('message', (event) => {
-    if (event.source !== window) return;
-    const data = event.data;
-    if (!data || data.source !== 'gnaa-extension') return;
-    if (data.type !== 'key') return;
-    const code = data.code;
-    const keyType = data.keyType === 'keyup' ? 'keyup' : 'keydown';
-    if (!code) return;
-    const key = typeof data.key === 'string' && data.key ? data.key : codeToKey(code);
-    window.dispatchEvent(
-      new KeyboardEvent(keyType, {
-        key,
-        code,
-        bubbles: true,
-        cancelable: true,
-        composed: true,
-      })
-    );
+  document.addEventListener('gnaa-key', (event) => {
+    let req;
+    try {
+      req = JSON.parse(event.detail);
+    } catch {
+      return;
+    }
+    if (!req || typeof req.code !== 'string' || (req.type !== 'keydown' && req.type !== 'keyup')) return;
+    const [key, keyCode] = describe(req.code);
+    const ev = new KeyboardEvent(req.type, { key, code: req.code, bubbles: true, cancelable: true, composed: true });
+    for (const prop of ['keyCode', 'which']) {
+      Object.defineProperty(ev, prop, { get: () => keyCode });
+    }
+    const target = document.activeElement && document.activeElement !== document.body
+      ? document.activeElement
+      : document.body || document.documentElement;
+    target.dispatchEvent(ev);
   });
 })();

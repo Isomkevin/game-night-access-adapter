@@ -13,7 +13,7 @@ import time
 from typing import Any, Callable
 
 from access_adapter.keys import KeyInjector
-from access_adapter.mapping import MappingRule
+from access_adapter.mapping import MappingRule, canonical_key
 from access_adapter.state import AppState
 
 PRESS_STATES = ("down", "up", "pulse")
@@ -40,7 +40,7 @@ class RemotePresses:
     @property
     def injector(self) -> KeyInjector:
         if self._injector is None:
-            self._injector = KeyInjector()
+            self._injector = KeyInjector(self.state.ensure_keyboard())
         return self._injector
 
     def held_mappings(self) -> list[str]:
@@ -64,6 +64,36 @@ class RemotePresses:
         if press_state == "down":
             self._ensure_expiry_thread()
         return {"mapping": rule.id, "label": rule.label, "keys": list(rule.keys), "state": press_state}
+
+    def press_keys(self, key_names: list[str], press_state: str) -> dict[str, Any]:
+        """Press keys by name, for any game the extension's profiles cover.
+
+        Same lease rules as mappings: the hold is keyed by the key combination,
+        so the extension's ``down`` refreshes and ``up`` release exactly it.
+        """
+        if press_state not in PRESS_STATES:
+            raise ValueError(f"state must be one of: {', '.join(PRESS_STATES)}")
+        if not isinstance(key_names, list) or not key_names or len(key_names) > 4:
+            raise ValueError("keys must be a list of 1 to 4 key names")
+        keys: list[str] = []
+        for name in key_names:
+            key = canonical_key(str(name))
+            if key not in keys:
+                keys.append(key)
+        hold_id = "keys:" + "+".join(keys)
+        with self._lock:
+            if press_state != "down" or hold_id not in self._leases:
+                self.recent.append({"mapping": hold_id, "keys": list(keys), "state": press_state, "at": time.time()})
+            if press_state == "down":
+                self._leases[hold_id] = (self._clock() + self.lease_seconds, list(keys))
+            elif press_state == "up":
+                self._leases.pop(hold_id, None)
+            self._sync_locked()
+        if press_state == "pulse":
+            self.injector.tap(keys)
+        if press_state == "down":
+            self._ensure_expiry_thread()
+        return {"mapping": hold_id, "label": "+".join(k.upper() for k in keys), "keys": keys, "state": press_state}
 
     def release_all(self) -> None:
         with self._lock:

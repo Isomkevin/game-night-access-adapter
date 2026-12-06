@@ -176,3 +176,25 @@ footer {
 .gnaa-btn--secondary:hover {
   background: rgba(255, 255, 255, 0.08);
 }
+
+.profile-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.profile-select {
+  flex: 1;
+  min-height: 36px;
+  font: inherit;
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+
+.pad button small {
+  display: block;
+  font-size: 0.7em;
+  opacity: 0.75;
+}

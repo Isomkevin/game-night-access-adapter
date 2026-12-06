@@ -171,6 +171,8 @@ test('real extension background remaps camera inputs and releases them on discon
   const event = () => ({ addListener() {} });
   await load('extension/background.js', {
     WebSocket: Socket,
+    // Adapter warm-up and lease renewal; the desktop adapter is not running in these tests.
+    setInterval: () => 0, clearInterval() {},
     setTimeout: (callback) => { timers.set(++nextTimer, callback); return nextTimer; },
     clearTimeout: (id) => timers.delete(id),
     chrome: {
@@ -190,6 +192,7 @@ test('real extension background remaps camera inputs and releases them on discon
       },
       runtime: { onInstalled: event(), onStartup: event(), onMessage: event() },
       action: { setBadgeText() {}, setBadgeBackgroundColor() {} },
+      commands: { onCommand: event() },
       tabs: {
         query: async () => [{ id: 99 }],
         sendMessage: async (_tab, message) => delivered.push(message),
@@ -223,6 +226,8 @@ test('merged extension accepts setRemap, camera pulses, disabled-binding release
   const event = () => ({ addListener() {} });
   await load('extension/background.js', {
     WebSocket: Socket,
+    // Adapter warm-up and lease renewal; the desktop adapter is not running in these tests.
+    setInterval: () => 0, clearInterval() {},
     setTimeout: (callback, ms) => { timers.set(++nextTimer, { callback, ms }); return nextTimer; },
     clearTimeout: (id) => timers.delete(id),
     chrome: {
@@ -242,6 +247,7 @@ test('merged extension accepts setRemap, camera pulses, disabled-binding release
       },
       runtime: { onInstalled: event(), onStartup: event(), onMessage: { addListener: (fn) => messageListeners.push(fn) } },
       action: { setBadgeText() {}, setBadgeBackgroundColor() {} },
+      commands: { onCommand: event() },
       tabs: {
         query: async () => [{ id: 99 }],
         sendMessage: async (_tab, message) => delivered.push(message),

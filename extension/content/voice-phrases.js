@@ -17,6 +17,15 @@
     aero: ['wing', 'aero'],
     restart: ['restart', 'again'],
     pause: ['pause'],
+    // Any-genre commands (platformer, top-down, puzzle, custom profiles).
+    jump: ['jump', 'hop'],
+    up: ['up', 'go up', 'climb'],
+    down: ['down', 'go down', 'crouch', 'duck'],
+    fire: ['fire', 'shoot', 'attack', 'hit'],
+    use: ['use', 'interact', 'open'],
+    select: ['select', 'okay', 'ok', 'enter', 'confirm'],
+    back: ['back', 'cancel'],
+    undo: ['undo'],
   });
 
   // Longest phrases first, so "turn left" wins over "left" and "stop listening" over "stop".

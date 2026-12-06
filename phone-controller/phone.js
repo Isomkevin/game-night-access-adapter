@@ -119,7 +119,7 @@ function bindButton(el, action) {
 function releaseAllButtons() {
   for (const action of [...latched]) {
     latched.delete(action);
-    const el = document.getElementById(action);
+    const el = document.querySelector(`button[data-action="${action}"]`);
     if (el) {
       el.classList.remove('active');
       el.setAttribute('aria-pressed', 'false');
@@ -127,9 +127,9 @@ function releaseAllButtons() {
     input(action, 'up');
   }
   // Also release any hold that may still be down visually
-  for (const id of ['throttle', 'brake', 'boost']) {
-    const el = document.getElementById(id);
-    if (el?.classList.contains('active') && !latched.has(id)) {
+  for (const el of document.querySelectorAll('button.hold[data-action]')) {
+    const id = el.dataset.action;
+    if (el.classList.contains('active') && !latched.has(id)) {
       el.classList.remove('active');
       el.setAttribute('aria-pressed', 'false');
       input(id, 'up');
@@ -143,9 +143,25 @@ function releaseSteering() {
   lastSteer = 'none';
 }
 
-bindButton(document.getElementById('throttle'), 'throttle');
-bindButton(document.getElementById('brake'), 'brake');
-bindButton(document.getElementById('boost'), 'boost');
+for (const el of document.querySelectorAll('button.hold[data-action]')) bindButton(el, el.dataset.action);
+
+/** Racing (throttle/brake/boost) or Gamepad (D-pad + A/B/Start). Remembered on this phone. */
+function setLayout(layout) {
+  releaseAllButtons();
+  const gamepad = layout === 'gamepad';
+  document.getElementById('buttons-racing').hidden = gamepad;
+  document.getElementById('buttons-gamepad').hidden = !gamepad;
+  document.getElementById('layout-racing').setAttribute('aria-pressed', gamepad ? 'false' : 'true');
+  document.getElementById('layout-gamepad').setAttribute('aria-pressed', gamepad ? 'true' : 'false');
+  try {
+    localStorage.setItem('gnaaPhoneLayout', gamepad ? 'gamepad' : 'racing');
+  } catch {
+    /* storage unavailable: layout lasts for this visit */
+  }
+}
+
+document.getElementById('layout-racing').addEventListener('click', () => setLayout('racing'));
+document.getElementById('layout-gamepad').addEventListener('click', () => setLayout('gamepad'));
 
 document.getElementById('mode-hold').addEventListener('click', () => {
   releaseAllButtons();
@@ -218,6 +234,13 @@ document.addEventListener('visibilitychange', () => {
 });
 
 setMode('hold');
+let savedLayout = 'racing';
+try {
+  savedLayout = localStorage.getItem('gnaaPhoneLayout') || 'racing';
+} catch {
+  /* ignore */
+}
+setLayout(savedLayout);
 connect();
 // Android often allows orientation without a gesture
 window.addEventListener('deviceorientation', onOrientation, { once: false });

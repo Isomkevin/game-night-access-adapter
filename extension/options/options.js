@@ -1,15 +1,17 @@
 import {
-  DEFAULT_REMAP,
   DEFAULT_BRIDGE_WS,
   DEFAULT_BRIDGE_HTTP,
   LOGICAL_INPUTS,
 } from '../lib/protocol.js';
+import { keyCodeLabel } from '../lib/actions.js';
 import {
-  GAME_ACTIONS,
-  ACTION_LABELS,
-  DEFAULT_KEY_CODES,
-  keyCodeLabel,
-} from '../lib/actions.js';
+  GAME_PROFILES,
+  PICKABLE_KEY_CODES,
+  getProfile,
+  profileKeyCodes,
+  profileRemap,
+} from '../lib/game-profiles.js';
+import { switchProfile } from '../lib/profile-store.js';
 import {
   METHOD_META,
   SOURCE_GROUP_LABELS,
@@ -27,6 +29,7 @@ const STORAGE = {
   preferredMethod: 'preferredMethod',
   presets: 'presets',
   activePreset: 'activePreset',
+  gameProfile: 'gameProfile',
 };
 
 const METHOD_ICONS = {
@@ -45,6 +48,8 @@ let preferredMethod = 'demo';
 let presets = {};
 /** @type {string} */
 let activePreset = '';
+/** Active game profile id (lib/game-profiles.js). */
+let activeProfile = 'racing';
 
 async function load() {
   const data = await chrome.storage.local.get([
@@ -55,13 +60,15 @@ async function load() {
     STORAGE.preferredMethod,
     STORAGE.presets,
     STORAGE.activePreset,
+    STORAGE.gameProfile,
   ]);
+  activeProfile = getProfile(data[STORAGE.gameProfile]).id;
   preferredMethod = data[STORAGE.preferredMethod] || 'demo';
   presets = data[STORAGE.presets] || {};
   activePreset = data[STORAGE.activePreset] || '';
   return {
-    remap: data[STORAGE.remap] || { ...DEFAULT_REMAP },
-    keyCodes: data[STORAGE.keyCodes] || { ...DEFAULT_KEY_CODES },
+    remap: data[STORAGE.remap] || profileRemap(activeProfile),
+    keyCodes: data[STORAGE.keyCodes] || profileKeyCodes(activeProfile),
     bridgeUrl: data[STORAGE.bridgeUrl] || DEFAULT_BRIDGE_WS,
     onboardingComplete: !!data[STORAGE.onboardingComplete],
   };
@@ -135,22 +142,25 @@ async function confirmDialog(title, body) {
 
 function actionOptions(selected) {
   const unmapped = `<option value="" ${!selected ? 'selected' : ''}>(not mapped)</option>`;
-  const actions = GAME_ACTIONS.map(
-    (id) =>
-      `<option value="${id}" ${id === selected ? 'selected' : ''}>${ACTION_LABELS[id]}</option>`
+  const profile = getProfile(activeProfile);
+  const known = profile.actions.some((x) => x.id === selected);
+  const actions = profile.actions.map(
+    (x) => `<option value="${x.id}" ${x.id === selected ? 'selected' : ''}>${x.label}</option>`
   ).join('');
-  return unmapped + actions;
+  // A mapping to an action outside this profile (imported or older settings) stays visible.
+  const stray = selected && !known ? `<option value="${selected}" selected>${selected} (other game type)</option>` : '';
+  return unmapped + actions + stray;
 }
 
 function uniqueCodes(preferred) {
-  return [...new Set([...Object.values(DEFAULT_KEY_CODES), preferred].filter(Boolean))];
+  return [...new Set([preferred, ...PICKABLE_KEY_CODES].filter(Boolean))];
 }
 
 function resolveCurrent(remap, logicalId) {
   if (remap && Object.prototype.hasOwnProperty.call(remap, logicalId)) {
     return remap[logicalId] || '';
   }
-  return DEFAULT_REMAP[logicalId] || '';
+  return profileRemap(activeProfile)[logicalId] || '';
 }
 
 async function testLogical(logicalId) {
@@ -167,7 +177,7 @@ async function testLogical(logicalId) {
       action: gameAction,
       state: 'pulse',
     });
-    showSave('Test pulse sent — focus the game while driving');
+    showSave('Test press sent — focus the game first');
   } catch {
     showSave('Could not send test — reload the extension', true);
   }
@@ -180,7 +190,12 @@ function renderRemap(remap) {
 
   /** @type {Record<string, typeof LOGICAL_INPUTS>} */
   const bySource = {};
-  for (const input of LOGICAL_INPUTS) {
+  // On-screen buttons are the active profile's actions themselves.
+  const inputs = [
+    ...getProfile(activeProfile).actions.map((x) => ({ id: `demo:${x.id}`, label: `On-screen — ${x.label}`, source: 'demo' })),
+    ...LOGICAL_INPUTS.filter((x) => x.source !== 'demo'),
+  ];
+  for (const input of inputs) {
     const src = input.source || 'other';
     if (!bySource[src]) bySource[src] = [];
     bySource[src].push(input);
@@ -210,7 +225,7 @@ function renderRemap(remap) {
       const hint = document.createElement('p');
       hint.className = 'gnaa-hint';
       hint.textContent =
-        '“Go” and “brake” hold until you say another driving command; steering is a short press.';
+        '“Go” and “brake” hold until you say another command; left, right, up, down and jump are short presses; the rest are single taps.';
       section.append(hint);
     }
 
@@ -282,20 +297,20 @@ function renderRemap(remap) {
 function renderKeys(keyCodes) {
   const root = document.getElementById('keys-table');
   root.innerHTML = '';
-  for (const id of GAME_ACTIONS) {
-    const code = keyCodes[id] || DEFAULT_KEY_CODES[id];
+  for (const { id, label: actionLabel, key } of getProfile(activeProfile).actions) {
+    const code = keyCodes[id] || key;
     const row = document.createElement('div');
     row.className = 'row';
 
     const label = document.createElement('label');
     const selId = `key-${id}`;
     label.htmlFor = selId;
-    label.textContent = ACTION_LABELS[id];
+    label.textContent = actionLabel;
 
     const sel = document.createElement('select');
     sel.id = selId;
     sel.dataset.action = id;
-    sel.setAttribute('aria-label', `${ACTION_LABELS[id]} key`);
+    sel.setAttribute('aria-label', `${actionLabel} key`);
     for (const c of uniqueCodes(code)) {
       const opt = document.createElement('option');
       opt.value = c;
@@ -310,8 +325,29 @@ function renderKeys(keyCodes) {
       await save({ [STORAGE.keyCodes]: state.keyCodes });
     });
 
-    const spacer = document.createElement('div');
-    row.append(label, sel, spacer);
+    // Any key: press it on the keyboard instead of finding it in the list.
+    const capture = document.createElement('button');
+    capture.type = 'button';
+    capture.className = 'gnaa-btn gnaa-btn--ghost test-btn';
+    capture.textContent = 'Press a key';
+    capture.setAttribute('aria-label', `Press the key for ${actionLabel}`);
+    capture.addEventListener('click', () => {
+      capture.textContent = 'Press it now… (Esc cancels)';
+      const onKey = async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        window.removeEventListener('keydown', onKey, true);
+        capture.textContent = 'Press a key';
+        if (e.code === 'Escape' && !e.shiftKey) return;
+        const state = await load();
+        state.keyCodes[id] = e.code;
+        await save({ [STORAGE.keyCodes]: state.keyCodes });
+        renderKeys(state.keyCodes);
+        showSave(`${actionLabel} → ${keyCodeLabel(e.code)}`);
+      };
+      window.addEventListener('keydown', onKey, true);
+    });
+    row.append(label, sel, capture);
     root.append(row);
   }
 }
@@ -413,19 +449,20 @@ function renderSetup() {
     addStep('Pin the Game Night extension in Chrome.');
     addStep('Open your game, pin it with Use this tab, then focus the game.');
     addStep('Click the game so it can hear keys.');
-    addStep('Open the extension popup and try Throttle, Left, and Right.');
+    addStep('Open the extension popup, pick your game type, and try the on-screen buttons.');
     addStep('Optional: turn on Latch mode so you do not need to hold buttons.');
     addAction('Open game', () => chrome.runtime.sendMessage({ type: 'gnaa-open-game' }), 'gnaa-btn--amber');
-    addAction('Test throttle pulse', async () => {
-      await chrome.runtime.sendMessage({ type: 'gnaa-demo-input', action: 'throttle', state: 'pulse' });
-      showSave('Throttle pulse sent');
+    const first = getProfile(activeProfile).actions[0];
+    addAction(`Test ${first.label.toLowerCase()}`, async () => {
+      await chrome.runtime.sendMessage({ type: 'gnaa-demo-input', action: first.id, state: 'pulse' });
+      showSave(`${first.label} press sent`);
     });
   } else if (method === 'phone') {
     addStep('Start the access bridge on this computer (if it is not already running).');
     addStep('Connect your phone to the same Wi‑Fi network as this computer.');
     addStep('On your phone, open the phone controller page from the bridge hub.');
     addStep('Tap Enable motion sensors if your phone asks.');
-    addStep('Open the game, start driving, and test tilt + large buttons.');
+    addStep('Open the game, start playing, and test tilt + large buttons (or switch the phone page to Gamepad).');
     addAction(
       'Open bridge hub',
       async () => {
@@ -473,7 +510,7 @@ function renderSetup() {
     addStep('For any game: run the desktop phone adapter with Send keys on. Voice presses its mapped keys system-wide.');
     addStep('Without the adapter, voice goes to the browser game tab (pin it with Use this tab in the popup).');
     addStep('Click Voice control in the popup, or press Alt+Shift+V, and allow the microphone.');
-    addStep('Say “go” to hold throttle, “brake” to hold brake, “coast” to let go, “left” / “right” to steer.');
+    addStep('Racing: say “go” / “brake” to hold, “coast” to let go, “left” / “right” to steer. Other games: “left”, “right”, “up”, “down”, “jump”, “fire”, “select”, “back”.');
     addStep('Say “stop listening”, or press Stop on the game page, to turn it off.');
     addStep('No bridge needed. Chrome sends speech to Google for recognition.');
     addAction(
@@ -483,7 +520,7 @@ function renderSetup() {
     );
   } else {
     addStep('Open Customize to assign each input to a game action.');
-    addStep('Use Test on a row while the game is focused and driving.');
+    addStep('Use Test on a row while the game is focused.');
     addStep('Save a preset if you want to switch layouts later.');
     addAction('Go to Customize', () => showView('customize'), 'gnaa-btn--amber');
   }
@@ -612,8 +649,8 @@ document.getElementById('reset').addEventListener('click', async () => {
   );
   if (!ok) return;
   await save({
-    [STORAGE.remap]: { ...DEFAULT_REMAP },
-    [STORAGE.keyCodes]: { ...DEFAULT_KEY_CODES },
+    [STORAGE.remap]: profileRemap(activeProfile),
+    [STORAGE.keyCodes]: profileKeyCodes(activeProfile),
     [STORAGE.bridgeUrl]: DEFAULT_BRIDGE_WS,
   });
   const state = await load();
@@ -630,6 +667,7 @@ document.getElementById('reset').addEventListener('click', async () => {
 document.getElementById('export').addEventListener('click', async () => {
   const state = await load();
   const payload = {
+    gameProfile: activeProfile,
     remap: state.remap,
     keyCodes: state.keyCodes,
     bridgeUrl: state.bridgeUrl,
@@ -664,9 +702,12 @@ document.getElementById('import').addEventListener('change', async (e) => {
       showSave('That file does not look like Game Night settings.', true);
       return;
     }
-    const remap = parsed.remap && typeof parsed.remap === 'object' ? parsed.remap : DEFAULT_REMAP;
+    // Older exports have no game type: they were racing settings.
+    const importedProfile = getProfile(typeof parsed.gameProfile === 'string' ? parsed.gameProfile : 'racing').id;
+    await switchProfile(importedProfile);
+    const remap = parsed.remap && typeof parsed.remap === 'object' ? parsed.remap : profileRemap(importedProfile);
     const keyCodes =
-      parsed.keyCodes && typeof parsed.keyCodes === 'object' ? parsed.keyCodes : DEFAULT_KEY_CODES;
+      parsed.keyCodes && typeof parsed.keyCodes === 'object' ? parsed.keyCodes : profileKeyCodes(importedProfile);
     const bridgeUrl = parsed.bridgeUrl || DEFAULT_BRIDGE_WS;
     const patch = {
       [STORAGE.remap]: remap,
@@ -690,6 +731,7 @@ document.getElementById('import').addEventListener('change', async (e) => {
     renderBridge(state.bridgeUrl);
     renderRemap(state.remap);
     renderKeys(state.keyCodes);
+    renderProfilePicker();
     renderPresetSelect();
     try {
       await chrome.runtime.sendMessage({ type: 'gnaa-reconnect' });
@@ -706,7 +748,7 @@ document.getElementById('preset-save').addEventListener('click', async () => {
   if (!name || !name.trim()) return;
   const key = name.trim();
   const state = await load();
-  presets = { ...presets, [key]: { remap: state.remap, keyCodes: state.keyCodes } };
+  presets = { ...presets, [key]: { profile: activeProfile, remap: state.remap, keyCodes: state.keyCodes } };
   activePreset = key;
   await chrome.storage.local.set({
     [STORAGE.presets]: presets,
@@ -723,15 +765,18 @@ document.getElementById('preset-load').addEventListener('click', async () => {
     return;
   }
   const p = presets[name];
+  const presetProfile = getProfile(p.profile || 'racing').id;
+  await switchProfile(presetProfile);
   await save({
-    [STORAGE.remap]: p.remap || { ...DEFAULT_REMAP },
-    [STORAGE.keyCodes]: p.keyCodes || { ...DEFAULT_KEY_CODES },
+    [STORAGE.remap]: p.remap || profileRemap(presetProfile),
+    [STORAGE.keyCodes]: p.keyCodes || profileKeyCodes(presetProfile),
     [STORAGE.activePreset]: name,
   });
   activePreset = name;
   const state = await load();
   renderRemap(state.remap);
   renderKeys(state.keyCodes);
+  renderProfilePicker();
   renderPresetSelect();
 });
 
@@ -755,6 +800,41 @@ document.getElementById('preset-delete').addEventListener('click', async () => {
   showSave('Preset deleted');
 });
 
+function renderProfilePicker() {
+  const sel = document.getElementById('profile-select');
+  sel.innerHTML = '';
+  for (const p of Object.values(GAME_PROFILES)) {
+    const o = document.createElement('option');
+    o.value = p.id;
+    o.textContent = p.label;
+    o.selected = p.id === activeProfile;
+    sel.append(o);
+  }
+  const p = getProfile(activeProfile);
+  document.getElementById('profile-help').textContent = `${p.description} For example: ${p.examples}.`;
+}
+
+async function applyProfile(id, reset = false) {
+  // The service worker releases held keys, switches, and remembers it for the pinned game site.
+  try {
+    await chrome.runtime.sendMessage({ type: 'gnaa-set-profile', profile: id, reset });
+  } catch {
+    await switchProfile(id, { reset });
+  }
+  const state = await load();
+  renderProfilePicker();
+  renderRemap(state.remap);
+  renderKeys(state.keyCodes);
+  showSave(`${getProfile(activeProfile).label} controls${reset ? ' reset to defaults' : ''}`);
+}
+
+document.getElementById('profile-select').addEventListener('change', (e) => applyProfile(e.target.value));
+document.getElementById('profile-reset').addEventListener('click', async () => {
+  const p = getProfile(activeProfile);
+  const ok = await confirmDialog(`Reset ${p.label} controls?`, 'Mappings and keys for this game type go back to their defaults. Other game types and saved presets are kept.');
+  if (ok) await applyProfile(activeProfile, true);
+});
+
 window.addEventListener('hashchange', () => {
   const v = currentView();
   if (v) showView(v);
@@ -764,6 +844,7 @@ const initial = await load();
 renderBridge(initial.bridgeUrl);
 renderRemap(initial.remap);
 renderKeys(initial.keyCodes);
+renderProfilePicker();
 renderMethodCards();
 renderPresetSelect();
 

@@ -6,20 +6,23 @@
 import {
   DEFAULT_BRIDGE_WS,
   DEFAULT_BRIDGE_HTTP,
-  DEFAULT_REMAP,
   isInputEvent,
   isSetRemapEvent,
   createHello,
   resolveRemap,
 } from './lib/protocol.js';
-import { DEFAULT_KEY_CODES, HOLD_ACTIONS } from './lib/actions.js';
+import { DEFAULT_KEY_CODES } from './lib/actions.js';
+import { DEFAULT_PROFILE_ID, getProfile, profileKeyCodes, profileRemap, adapterKeyName } from './lib/game-profiles.js';
 import { CameraKeys } from './lib/camera-keys.js';
 import { badgeForBridge, GAME_TAB_URLS, GAME_OPEN_URL } from './lib/status.js';
+import { InputRouter } from './lib/input-router.js';
+import { switchProfile, profileForHost } from './lib/profile-store.js';
 
 const STORAGE_KEYS = {
   remap: 'remap',
   keyCodes: 'keyCodes',
   bridgeUrl: 'bridgeUrl',
+  gameProfile: 'gameProfile',
 };
 
 const SESSION_KEYS = {
@@ -81,6 +84,17 @@ const VOICE_ADAPTER_LABEL_WORDS = {
   aero: ['aero', 'drs', 'wing'],
   restart: ['restart', 'reset'],
 };
+
+const ADAPTER_TIMEOUT = Object.freeze({
+  ok: false,
+  target: 'adapter',
+  timeout: true,
+  error: 'The desktop adapter did not answer in time.',
+});
+
+function isTimeout(err) {
+  return err?.name === 'AbortError';
+}
 
 function toAdapterAction(action) {
   return GAME_TO_ADAPTER_ACTION[action] || action;
@@ -150,7 +164,9 @@ function warmAdapter() {
   loadAdapterRules().catch(() => {});
   adapterFetch('/api/v1/health', undefined, 400)
     .then((body) => {
-      if (body?.ok) adapterSeen = true;
+      if (!body?.ok) return;
+      adapterSeen = true;
+      if (body.data?.version) adapterKeysApi = versionAtLeast(body.data.version, '0.2.8');
     })
     .catch(() => {});
 }
@@ -219,7 +235,9 @@ async function pressAdapterMapping(action, state) {
       if (body?.error) {
         return { ok: false, target: 'adapter', error: body.error.message };
       }
-    } catch {
+    } catch (err) {
+      // A timeout may still have pressed the key; only a refused connection is a safe "offline".
+      if (isTimeout(err)) return ADAPTER_TIMEOUT;
       adapterRules = null;
       adapterDownAt = Date.now();
       adapterSeen = false;
@@ -247,7 +265,8 @@ async function pressAdapterMapping(action, state) {
         if (body?.error) {
           return { ok: false, target: 'adapter', error: body.error.message };
         }
-      } catch {
+      } catch (err) {
+        if (isTimeout(err)) return ADAPTER_TIMEOUT;
         adapterDownAt = Date.now();
       }
     }
@@ -267,15 +286,6 @@ async function pressAdapterMapping(action, state) {
   return null;
 }
 
-/** Voice: adapter first, browser tab only if the adapter is offline. */
-async function handleVoiceInput(action, state) {
-  const res = await pressAdapterMapping(action, state);
-  if (res?.target === 'adapter') return res;
-  if (res && !res.ok) return res;
-  await handleInputEvent({ source: 'voice', action, state, skipAdapter: true });
-  return { ok: true, target: 'tab' };
-}
-
 /** @type {WebSocket|null} */
 let socket = null;
 let reconnectTimer = null;
@@ -290,10 +300,13 @@ async function loadSettings() {
     STORAGE_KEYS.remap,
     STORAGE_KEYS.keyCodes,
     STORAGE_KEYS.bridgeUrl,
+    STORAGE_KEYS.gameProfile,
   ]);
+  const profile = getProfile(data[STORAGE_KEYS.gameProfile]).id;
   return {
-    remap: data[STORAGE_KEYS.remap] || { ...DEFAULT_REMAP },
-    keyCodes: data[STORAGE_KEYS.keyCodes] || { ...DEFAULT_KEY_CODES },
+    profile,
+    remap: data[STORAGE_KEYS.remap] || profileRemap(profile),
+    keyCodes: data[STORAGE_KEYS.keyCodes] || profileKeyCodes(profile),
     bridgeUrl: data[STORAGE_KEYS.bridgeUrl] || DEFAULT_BRIDGE_WS,
   };
 }
@@ -302,10 +315,13 @@ async function ensureDefaults() {
   const data = await chrome.storage.local.get([
     STORAGE_KEYS.remap,
     STORAGE_KEYS.keyCodes,
+    STORAGE_KEYS.gameProfile,
   ]);
+  const profile = getProfile(data[STORAGE_KEYS.gameProfile]).id;
   const patch = {};
-  if (!data[STORAGE_KEYS.remap]) patch[STORAGE_KEYS.remap] = { ...DEFAULT_REMAP };
-  if (!data[STORAGE_KEYS.keyCodes]) patch[STORAGE_KEYS.keyCodes] = { ...DEFAULT_KEY_CODES };
+  if (!data[STORAGE_KEYS.gameProfile]) patch[STORAGE_KEYS.gameProfile] = DEFAULT_PROFILE_ID;
+  if (!data[STORAGE_KEYS.remap]) patch[STORAGE_KEYS.remap] = profileRemap(profile);
+  if (!data[STORAGE_KEYS.keyCodes]) patch[STORAGE_KEYS.keyCodes] = profileKeyCodes(profile);
   if (Object.keys(patch).length) await chrome.storage.local.set(patch);
 }
 
@@ -537,7 +553,7 @@ async function handleSetRemap(msg) {
   const entries = msg.entries || {};
   const next =
     msg.merge === false
-      ? { ...DEFAULT_REMAP, ...entries }
+      ? { ...profileRemap(settings.profile), ...entries }
       : { ...settings.remap, ...entries };
   for (const [k, v] of Object.entries(entries)) {
     if (!v) delete next[k];
@@ -546,53 +562,136 @@ async function handleSetRemap(msg) {
 }
 
 /**
- * Apply a logical input: prefer the desktop adapter (any focused game), else the browser tab.
- * @param {{ source: string, action: string, state: string, skipAdapter?: boolean }} evt
+ * Desktop adapter 0.2.8+ presses any key by name (`POST /press {keys}`), so every game
+ * profile works on that route with the keys chosen in Setup. Older adapters only press
+ * their own mappings, which exist for the racing actions. null = not known yet.
+ * @type {boolean|null}
+ */
+let adapterKeysApi = null;
+/** `keys:<name>` route → racing mapping action to fall back on with an older adapter. */
+const legacyActionFor = new Map();
+
+function versionAtLeast(version, min) {
+  const a = String(version || '').split('.').map(Number);
+  const b = min.split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    if ((a[i] || 0) !== b[i]) return (a[i] || 0) > b[i];
+  }
+  return true;
+}
+
+/** The adapter route for a game action: its key by name, or the legacy mapping action. */
+function adapterRefFor(gameAction, code) {
+  const legacy = toAdapterAction(gameAction);
+  const key = adapterKeyName(code);
+  if (!key || adapterKeysApi === false) return legacy;
+  const ref = `keys:${key}`;
+  legacyActionFor.set(ref, legacy);
+  return ref;
+}
+
+/** Whether the desktop adapter is worth trying for this route right now. */
+function adapterUsable(ref) {
+  if (adapterSeen || adapterRules) return true;
+  if (Date.now() - adapterDownAt < ADAPTER_DOWN_RETRY_MS) return false;
+  return ref.startsWith('keys:') || Boolean(VOICE_ADAPTER_DEFAULTS[ref]);
+}
+
+async function pressAdapterKey(ref, state) {
+  const key = ref.slice('keys:'.length);
+  let body;
+  try {
+    body = await adapterFetch('/api/v1/press', { keys: [key], state }, ADAPTER_PRESS_TIMEOUT_MS);
+  } catch (err) {
+    if (isTimeout(err)) return { ...ADAPTER_TIMEOUT, outcome: 'unknown' };
+    adapterRules = null;
+    adapterDownAt = Date.now();
+    adapterSeen = false;
+    return { outcome: 'offline' };
+  }
+  if (body?.ok) {
+    adapterSeen = true;
+    adapterKeysApi = true;
+    const keys = body.data?.keys || [key];
+    return { outcome: 'ok', ok: true, target: 'adapter', label: body.data?.label || keys.join('+').toUpperCase(), keys };
+  }
+  if (body?.error?.code === 'INVALID_PAYLOAD' && /mapping is required/i.test(body.error.message || '')) {
+    // Desktop adapter 0.2.7 or older: only its own (racing) mappings can be pressed.
+    adapterSeen = true;
+    adapterKeysApi = false;
+    const legacy = legacyActionFor.get(ref);
+    if (legacy && (VOICE_ADAPTER_DEFAULTS[legacy] || voicePressMap[legacy])) return adapterPressOutcome(legacy, state);
+    return {
+      outcome: 'refused', ok: false, target: 'adapter',
+      error: 'Update the Game Night desktop adapter to 0.2.8 or newer to press this key.',
+    };
+  }
+  return { outcome: 'refused', ok: false, target: 'adapter', error: body?.error?.message || 'The desktop adapter refused the key.' };
+}
+
+/** One adapter press, reported as an outcome the router can route on. */
+async function adapterPressOutcome(ref, state) {
+  if (ref.startsWith('keys:')) return pressAdapterKey(ref, state);
+  const res = await pressAdapterMapping(ref, state);
+  if (!res) return { outcome: 'offline' };
+  if (res.timeout) return { ...res, outcome: 'unknown' };
+  return { ...res, outcome: res.ok ? 'ok' : 'refused' };
+}
+
+/**
+ * Single owner per held key: each hold goes to the desktop adapter or the game tab,
+ * never both, and its up follows its down. See lib/input-router.js.
+ */
+const router = new InputRouter({
+  adapterUsable,
+  adapterPress: adapterPressOutcome,
+  tabApply: (_holdId, code, state, evt) => {
+    if (evt?.source === 'camera') {
+      // Camera keeps its own per-action expiry in the tab path.
+      return state === 'up' ? cameraKeys.release(evt.action) : cameraKeys.apply(evt.action, code, state);
+    }
+    return sendToGameTabs({ type: 'gnaa-apply', code, state });
+  },
+  adapterReleaseAll: () => adapterFetch('/api/v1/press/release-all', {}).catch(() => {}),
+});
+
+/**
+ * Apply a logical input through the router: the desktop adapter when it is running
+ * (any focused game), otherwise the pinned browser tab.
+ * @param {{ source: string, action: string, state: string }} evt
  */
 async function handleInputEvent(evt) {
   const generation = bridgeGeneration;
   const settings = await loadSettings();
-  if (evt.source === 'camera' && (generation !== bridgeGeneration || bridgeStatus !== 'connected')) return;
+  if (evt.source === 'camera' && (generation !== bridgeGeneration || bridgeStatus !== 'connected')) {
+    return { ok: false, error: 'Bridge disconnected.' };
+  }
   const logicalId = `${evt.source}:${evt.action}`;
-  let gameAction = resolveRemap(settings.remap, logicalId);
-
+  let gameAction = resolveRemap(settings.remap, logicalId, profileRemap(settings.profile));
   if (!gameAction && (settings.keyCodes[evt.action] || DEFAULT_KEY_CODES[evt.action])) {
     gameAction = evt.action;
   }
-  if (!gameAction) return;
-
-  const pressState = evt.state === 'pulse' ? 'pulse' : evt.state;
-
-  if (!evt.skipAdapter) {
-    const adapterAction = toAdapterAction(gameAction);
-    if (adapterSeen || adapterRules || VOICE_ADAPTER_DEFAULTS[adapterAction]) {
-      if (evt.source === 'camera' && evt.state === 'up') {
-        const up = await pressAdapterMapping(adapterAction, 'up');
-        if (up?.target === 'adapter') return;
-      } else {
-        const pressed = await pressAdapterMapping(adapterAction, pressState);
-        if (pressed?.target === 'adapter') return;
-        // Adapter refused (e.g. Send keys off) — do not also inject into a browser tab.
-        if (pressed && !pressed.ok) return;
-      }
-    }
+  if (!gameAction) {
+    // An up must still release what its down pressed, even if the player unmapped it mid-hold.
+    if (evt.state === 'up') return router.handle(evt, { adapterAction: '', code: '' });
+    return {
+      ok: false,
+      target: 'none',
+      error: `Not used in the ${getProfile(settings.profile).label} profile. Map it in Setup → Customize.`,
+    };
   }
+  const code = settings.keyCodes[gameAction] || DEFAULT_KEY_CODES[gameAction] || '';
+  return router.handle(evt, { adapterAction: adapterRefFor(gameAction, code), code });
+}
 
-  if (evt.source === 'camera' && evt.state === 'up') return cameraKeys.release(evt.action);
-
-  const code = settings.keyCodes[gameAction] || DEFAULT_KEY_CODES[gameAction];
-  if (!code) return;
-
-  if (evt.source === 'camera') {
-    // Ups use the code held at keydown, even if the user remapped meanwhile.
-    return cameraKeys.apply(evt.action, code, evt.state);
-  }
-
-  await sendToGameTabs({ type: 'gnaa-apply', code, state: evt.state });
+/** Voice: same router; the result tells the in-game pill where the command went. */
+async function handleVoiceInput(action, state) {
+  return handleInputEvent({ source: 'voice', action, state });
 }
 
 async function releaseAllInputs() {
   await cameraInputQueue;
+  await router.releaseAll();
   await cameraKeys.releaseAll();
   await sendToGameTabs({ type: 'gnaa-release-all' });
   if (adapterSeen || adapterRules) {
@@ -656,6 +755,7 @@ function connectBridge() {
   socket.addEventListener('close', () => {
     bridgeGeneration++;
     cameraKeys.releaseAll();
+    router.dropSource('camera').catch(() => {});
     bridgeStatus = 'disconnected';
     updateBadge();
     socket = null;
@@ -725,7 +825,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       source: 'demo',
       action: msg.action,
       state: msg.state || 'pulse',
-    }).then(() => sendResponse({ ok: true }));
+    }).then((res) => sendResponse(res || { ok: true }));
     return true;
   }
 
@@ -789,7 +889,24 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       if (!tab) throw new Error('Could not find an active tab.');
       const pinned = await setPinnedTarget(tab);
-      sendResponse({ ok: true, ...pinned });
+      // A game site remembers its game type: switch to it when the tab is pinned.
+      const remembered = await profileForHost(pinned.targetTabHost);
+      if (remembered) {
+        await releaseAllInputs();
+        await switchProfile(remembered);
+      }
+      sendResponse({ ok: true, ...pinned, profile: remembered || (await loadSettings()).profile });
+    })().catch((err) => sendResponse({ ok: false, error: String(err?.message || err) }));
+    return true;
+  }
+
+  if (msg.type === 'gnaa-set-profile') {
+    (async () => {
+      // Keys held under the old profile are released before their meaning changes.
+      await releaseAllInputs();
+      const pinned = await getPinnedTarget();
+      const res = await switchProfile(msg.profile, { host: pinned.targetTabHost, reset: !!msg.reset });
+      sendResponse({ ok: true, profile: res.profile, host: pinned.targetTabHost || '' });
     })().catch((err) => sendResponse({ ok: false, error: String(err?.message || err) }));
     return true;
   }

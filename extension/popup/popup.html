@@ -22,18 +22,15 @@
       </div>
     </section>
 
+    <section class="profile-bar" aria-label="Game type">
+      <label for="profile-select" class="mode-label">Game type</label>
+      <select id="profile-select" class="profile-select"></select>
+    </section>
+
     <section class="pad" aria-label="On-screen controls">
       <p class="hint" id="pad-hint">Hold a control while the game tab is focused.</p>
-      <div class="row">
-        <button type="button" class="hold" data-action="steerLeft" aria-label="Steer left" aria-pressed="false">Left</button>
-        <button type="button" class="hold" data-action="throttle" aria-label="Throttle" aria-pressed="false">Throttle</button>
-        <button type="button" class="hold" data-action="steerRight" aria-label="Steer right" aria-pressed="false">Right</button>
-      </div>
-      <div class="row">
-        <button type="button" class="hold" data-action="brake" aria-label="Brake" aria-pressed="false">Brake</button>
-        <button type="button" class="hold" data-action="boost" aria-label="Boost" aria-pressed="false">Boost</button>
-        <button type="button" class="pulse" data-action="pause" aria-label="Pause menu">Pause</button>
-      </div>
+      <!-- Buttons come from the active game profile (lib/game-profiles.js). -->
+      <div id="pad-buttons"></div>
     </section>
 
     <div class="danger-row">
